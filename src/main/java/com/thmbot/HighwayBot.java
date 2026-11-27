@@ -1,0 +1,669 @@
+package com.thmbot;
+
+import meteordevelopment.meteorclient.events.game.ReceiveMessageEvent;
+import meteordevelopment.meteorclient.events.world.TickEvent;
+import meteordevelopment.meteorclient.settings.BoolSetting;
+import meteordevelopment.meteorclient.settings.EnumSetting;
+import meteordevelopment.meteorclient.settings.Setting;
+import meteordevelopment.meteorclient.settings.SettingGroup;
+import meteordevelopment.meteorclient.settings.StringSetting;
+import meteordevelopment.meteorclient.systems.modules.Categories;
+import meteordevelopment.meteorclient.systems.modules.Module;
+import meteordevelopment.meteorclient.systems.modules.Modules;
+import meteordevelopment.meteorclient.utils.player.ChatUtils;
+import meteordevelopment.meteorclient.utils.player.InvUtils;
+import meteordevelopment.meteorclient.utils.player.PlayerUtils;
+import meteordevelopment.meteorclient.utils.world.Dimension;
+import meteordevelopment.orbit.EventHandler;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
+
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static meteordevelopment.meteorclient.MeteorClient.mc;
+
+/**
+ * Flies a highway with VolytraFly and looks after everything around the flight:
+ *
+ *   /w kitbot1 $goto <hw>  ->  /tpy  ->  checks  ->  (elytra top-up)  ->  takeoff  ->  FLYING
+ *   FLYING: heading / lateral / progress checks, problem scan + 3x3 chunk saves, elytra upkeep,
+ *           "/w kitbot1 $update <hw>" every 4 min (5 misses in a row = land + disconnect)
+ *   end of highway -> land -> "$update" every 1 min, up to 6 times -> disconnect
+ *
+ * VolytraFly is controlled purely through its settings, looked up by name, so this addon does not
+ * need to be compiled against it.
+ */
+public class HighwayBot extends Module {
+    private enum State { PICKING, PREP_WAIT, GOTO_WAIT_TPA, GOTO_WAIT_TP, PREP, RESUPPLY, TAKEOFF, FLYING, LANDING, END_UPDATES, DONE }
+    private enum LandReason { END, RESUPPLY, FATAL }
+
+    private static final Pattern[] TPA_PATTERNS = {
+        Pattern.compile("(\\w{3,16}) (?:has )?(?:requested|wants|would like) to teleport to you", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("(\\w{3,16}) (?:has )?(?:requested|wants|would like) you to teleport to (?:them|him|her)", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("(?:teleport request from|tpa from|tpahere from) (\\w{3,16})", Pattern.CASE_INSENSITIVE),
+    };
+
+    private final SettingGroup sg = settings.getDefaultGroup();
+    private final Setting<Highway.Dir> highwaySetting = sg.add(new EnumSetting.Builder<Highway.Dir>()
+        .name("highway").description("Which highway to fly (overridden by thm-bot.properties).").defaultValue(Highway.Dir.NE).build());
+    private final Setting<Boolean> dugSetting = sg.add(new BoolSetting.Builder()
+        .name("dug").description("It is a dug highway (dugN, dugNE, ...).").defaultValue(false).build());
+    private final Setting<Boolean> obsidianSetting = sg.add(new BoolSetting.Builder()
+        .name("obsidian").description("A paved highway has 3 obsidian in the middle (off = plain pave).").defaultValue(true).build());
+    private final Setting<Boolean> flipSetting = sg.add(new BoolSetting.Builder()
+        .name("flip-east-west").description("Treat East as -X and West as +X (the THM guide's cardinal wording).").defaultValue(false).build());
+    private final Setting<Boolean> gotoSetting = sg.add(new BoolSetting.Builder()
+        .name("send-goto").description("Send /w <kitbot> $goto <highway> first.").defaultValue(true).build());
+    private final Setting<String> kitbotSetting = sg.add(new StringSetting.Builder()
+        .name("kitbot").description("Name of the bot that answers $goto and $update.").defaultValue("kitbot1").build());
+
+    // run state
+    private State state = State.DONE;
+    private Highway hw;
+    private HighwayScanner scanner;
+    private ElytraSupply supply;
+    private String kitbot;
+    private int tick;
+    private int waitUntil;
+    private String fatalReason;
+
+    // chat + tpa
+    private final Deque<String> chatQueue = new ArrayDeque<>();
+    private int chatCooldown;
+    private final Set<String> tpaWait = new HashSet<>();
+    private boolean tpaGot;
+
+    // goto
+    private int gotoTries, gotoDeadline;
+    private boolean gotoWaiting;
+    private Vec3 gotoStart;
+    private boolean supplyTried;
+
+    // takeoff / flight
+    private boolean vfConfigured;
+    private int takeoffTicks, relaunches, notFlying, flightStart;
+    private int headingBad, stuckTick;
+    private double stuckProg;
+    private int lastUpdateTick, updateDeadline, updateFails;
+    private boolean updating;
+
+    // THM API auto-pick
+    private boolean flip;
+    private final Set<String> visited = new HashSet<>();
+    private CompletableFuture<ThmApi.Snapshot> pickFuture;
+    private int pickTries, pickRetryAt;
+
+    // landing / end
+    private LandReason landReason;
+    private int landTicks, grounded;
+    private int endTry, endNextAt, endDeadline;
+    private boolean endWaiting;
+
+    public HighwayBot() {
+        super(Categories.Movement, "thm-highway-bot", "Flies a highway with VolytraFly, scans it, talks to kitbot1 and restocks elytras.");
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    //  Lifecycle
+    // ═════════════════════════════════════════════════════════════════════════
+    @Override
+    public void onActivate() {
+        if (mc.player == null || mc.level == null) { warning("Join a world first."); toggle(); return; }
+        Cfg.load();
+        flip = Cfg.flipEastWest != null ? Boolean.parseBoolean(Cfg.flipEastWest) : flipSetting.get();
+        kitbot = Cfg.kitbot != null ? Cfg.kitbot : kitbotSetting.get();
+        boolean doGoto = Cfg.sendGoto != null ? Boolean.parseBoolean(Cfg.sendGoto) : gotoSetting.get();
+
+        supply = new ElytraSupply(this);
+        tick = 0;
+        fatalReason = null;
+        chatQueue.clear();
+        chatCooldown = 0;
+        tpaWait.clear();
+        tpaGot = false;
+        visited.clear();
+        pickFuture = null;
+
+        if (Cfg.isAuto()) {
+            log("highway=auto: asking the THM API for an incomplete highway with no workers");
+            startPick();
+            return;
+        }
+        Highway h;
+        try {
+            Highway.Dir dir = Cfg.highway != null ? Highway.Dir.valueOf(Cfg.highway.toUpperCase()) : highwaySetting.get();
+            boolean dug = Cfg.dug != null ? Boolean.parseBoolean(Cfg.dug) : dugSetting.get();
+            boolean obi = Cfg.obsidian != null ? Boolean.parseBoolean(Cfg.obsidian) : obsidianSetting.get();
+            h = new Highway(dir, dug, obi, flip);
+        } catch (IllegalArgumentException e) {
+            error("Bad highway name in thm-bot.properties: " + Cfg.highway);
+            toggle();
+            return;
+        }
+        beginHighway(h, doGoto);
+    }
+
+    /** Resets everything that belongs to one highway run and starts it (with $goto first, or from here). */
+    private void beginHighway(Highway h, boolean doGoto) {
+        hw = h;
+        visited.add(ThmApi.key(h.dir, h.dug));
+        scanner = new HighwayScanner(hw, hw.dug ? Cfg.dugFloorY : Cfg.paveFloorY);
+        gotoTries = 0;
+        gotoWaiting = false;
+        supplyTried = false;
+        vfConfigured = false;
+        relaunches = 0;
+        updateFails = 0;
+        updating = false;
+        headingBad = 0;
+        notFlying = 0;
+        tpaWait.clear();
+        tpaGot = false;
+
+        log(String.format("%s: direction (%d,%d) %s%s", hw.name(), hw.sx, hw.sz,
+            hw.dug ? "DIG" : hw.obsidian ? "PAVE+OBI" : "PAVE", hw.flip ? " (E/W flipped)" : ""));
+        state = doGoto ? State.GOTO_WAIT_TPA : State.PREP;
+    }
+
+    // ── THM API: choose the next highway ────────────────────────────────────
+    private void startPick() {
+        pickTries = 1;
+        pickRetryAt = 0;
+        pickFuture = ThmApi.fetch();
+        state = State.PICKING;
+    }
+
+    private void tickPicking() {
+        if (pickRetryAt > 0) {
+            if (tick < pickRetryAt) return;
+            pickRetryAt = 0;
+            pickFuture = ThmApi.fetch();
+            return;
+        }
+        if (pickFuture == null || !pickFuture.isDone()) return;
+        ThmApi.Snapshot snap;
+        try {
+            snap = pickFuture.join();
+        } catch (RuntimeException e) {
+            pickFuture = null;
+            Throwable c = e.getCause() != null ? e.getCause() : e;
+            if (pickTries >= Cfg.apiRetries) { fatal("THM API unreachable: " + c.getMessage()); return; }
+            pickTries++;
+            warning("THM API failed (" + c.getMessage() + "), retrying in 30 s (" + pickTries + "/" + Cfg.apiRetries + ")");
+            pickRetryAt = tick + 600;
+            return;
+        }
+        pickFuture = null;
+        List<String> why = new ArrayList<>();
+        ThmApi.Pick pick = ThmApi.pickNext(snap, visited, flip, why);
+        for (String w : why) log("pick: " + w);
+        if (pick == null) { finishRun("no incomplete highway without workers left"); return; }
+        log("next highway: " + pick.highway().name() + " (" + pick.reason() + ")");
+        beginHighway(pick.highway(), true); // always $goto: we are wherever the last highway ended
+    }
+
+    /** One highway is finished: carry on with the next one from the API, or stop. */
+    private void highwayDone(String msg) {
+        log("done: " + msg);
+        if (Cfg.autoNext) {
+            startPick();
+        } else {
+            finishRun(msg);
+        }
+    }
+
+    @Override
+    public void onDeactivate() {
+        if (mc.options != null) mc.options.keyJump.setDown(false);
+        if (state == State.FLYING || state == State.TAKEOFF) disarmFlight();
+        pickFuture = null;
+        state = State.DONE;
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    //  Helpers used by ElytraSupply
+    // ═════════════════════════════════════════════════════════════════════════
+    public void log(String msg) { info(msg); }
+
+    public void queueChat(String msg) { chatQueue.addLast(msg); }
+
+    public void armTpaWait(Collection<String> names) {
+        tpaWait.clear();
+        for (String n : names) tpaWait.add(n.toLowerCase());
+        tpaGot = false;
+    }
+
+    public boolean pollTpa() {
+        if (!tpaGot) return false;
+        tpaGot = false;
+        return true;
+    }
+
+    public static int elytraLeft(ItemStack s) {
+        return s.getMaxDamage() - s.getDamageValue();
+    }
+
+    /** Elytras that still have more than elytra-swap-at uses left: inventory plus the worn one. */
+    public int usableElytra() {
+        int n = spareElytra();
+        ItemStack worn = mc.player.getItemBySlot(EquipmentSlot.CHEST);
+        if (worn.getItem() == Items.ELYTRA && elytraLeft(worn) > Cfg.elytraSwapAt) n++;
+        return n;
+    }
+
+    private int spareElytra() {
+        int n = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack s = mc.player.getInventory().getItem(i);
+            if (s.getItem() == Items.ELYTRA && elytraLeft(s) > Cfg.elytraSwapAt) n++;
+        }
+        return n;
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    //  Chat: tpa accept + outgoing queue
+    // ═════════════════════════════════════════════════════════════════════════
+    @EventHandler
+    private void onMessage(ReceiveMessageEvent event) {
+        String line = event.getMessage().getString();
+        for (Pattern p : TPA_PATTERNS) {
+            Matcher m = p.matcher(line);
+            if (!m.find()) continue;
+            String name = m.group(1);
+            String allowed = null;
+            for (String a : Cfg.tpaAllow) if (a.equalsIgnoreCase(name)) allowed = a;
+            if (allowed == null) { log("ignoring tp request from " + name); return; }
+            log("tp request from " + allowed + " -> /tpy");
+            chatQueue.addFirst("/tpy " + allowed);
+            if (tpaWait.contains(allowed.toLowerCase())) tpaGot = true;
+            return;
+        }
+        String low = line.toLowerCase();
+        if ((low.contains("teleport") || low.contains("tpa")) && !low.startsWith("<")) {
+            log("unmatched teleport line (add a pattern if it was a request): " + line);
+        }
+    }
+
+    private void pumpChat() {
+        if (chatCooldown > 0) { chatCooldown--; return; }
+        String msg = chatQueue.pollFirst();
+        if (msg == null) return;
+        ChatUtils.sendPlayerMsg(msg, false);
+        chatCooldown = Cfg.chatDelayTicks;
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    //  Main tick
+    // ═════════════════════════════════════════════════════════════════════════
+    @EventHandler
+    private void onTick(TickEvent.Pre event) {
+        if (mc.player == null || mc.level == null || state == State.DONE) return;
+        tick++;
+        pumpChat();
+        if (Cfg.inventoryEveryTicks > 0 && tick % Cfg.inventoryEveryTicks == 0) cleanInventory();
+
+        switch (state) {
+            case PICKING -> tickPicking();
+            case GOTO_WAIT_TPA -> tickGotoTpa();
+            case GOTO_WAIT_TP -> tickGotoTp();
+            case PREP_WAIT -> { if (tick >= waitUntil) state = State.PREP; }
+            case PREP -> tickPrep();
+            case RESUPPLY -> {
+                if (supply.tick()) {
+                    if (usableElytra() == 0) fatal("out of elytras and no resupply worked");
+                    else { state = State.PREP_WAIT; waitUntil = tick + 20; }
+                }
+            }
+            case TAKEOFF -> tickTakeoff();
+            case FLYING -> tickFlying();
+            case LANDING -> tickLanding();
+            case END_UPDATES -> tickEndUpdates();
+            default -> {}
+        }
+    }
+
+    // ── going to the highway ────────────────────────────────────────────────
+    private void tickGotoTpa() {
+        if (!gotoWaiting) {
+            if (gotoTries >= 3) { fatal("kitbot never answered $goto"); return; }
+            gotoTries++;
+            log("$goto " + hw.name() + " (attempt " + gotoTries + "/3)");
+            armTpaWait(List.of(kitbot));
+            queueChat("/w " + kitbot + " $goto " + hw.name());
+            gotoWaiting = true;
+            gotoDeadline = tick + 20 * 60;
+        } else if (pollTpa()) {
+            gotoStart = mc.player.position();
+            state = State.GOTO_WAIT_TP;
+            gotoDeadline = tick + 20 * 25;
+        } else if (tick >= gotoDeadline) {
+            gotoWaiting = false;
+        }
+    }
+
+    private void tickGotoTp() {
+        if (mc.player.position().distanceTo(gotoStart) > 64) {
+            state = State.PREP_WAIT;
+            waitUntil = tick + 100; // let the chunks load
+        } else if (tick >= gotoDeadline) {
+            warning("accepted the tpa but did not move - continuing from here");
+            state = State.PREP_WAIT;
+            waitUntil = tick + 60;
+        }
+    }
+
+    // ── checks before takeoff ───────────────────────────────────────────────
+    private void tickPrep() {
+        double x = mc.player.getX(), z = mc.player.getZ();
+        if (Cfg.requireNether && PlayerUtils.getDimension() != Dimension.Nether) { fatal("not in the nether"); return; }
+
+        double lat = hw.lateral(x, z), prog = hw.progress(x, z);
+        log(String.format("at x=%.0f y=%.0f z=%.0f | progress %.0f, %.1f off the axis", x, mc.player.getY(), z, prog, lat));
+        if (Math.abs(lat) > Cfg.maxStartLateral) { fatal("not on the " + hw.name() + " highway axis (" + (int) lat + " blocks off)"); return; }
+        if (prog < -20) { fatal("wrong side of spawn for " + hw.name()); return; }
+
+        if (Cfg.engineHighwayMode) {
+            int[] p = Highway.predictVolytraDirection(x, z);
+            if (p[0] != hw.sx || p[1] != hw.sz) {
+                fatal(String.format("VolytraFly would fly (%d,%d) from here but %s is (%d,%d)", p[0], p[1], hw.name(), hw.sx, hw.sz));
+                return;
+            }
+        }
+        if (usableElytra() < Cfg.elytraWantAtStart && !supplyTried) {
+            supplyTried = true;
+            supply.start();
+            state = State.RESUPPLY;
+            return;
+        }
+        if (usableElytra() == 0) { fatal("no usable elytra"); return; }
+        state = State.TAKEOFF;
+        takeoffTicks = 0;
+    }
+
+    // ── VolytraFly control ──────────────────────────────────────────────────
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static boolean set(Module m, String name, Object value) {
+        Setting s = m.settings.get(name);
+        if (s == null) return false;
+        if (value instanceof String str) return s.parse(str);
+        try { s.set(value); return true; } catch (ClassCastException e) { return false; }
+    }
+
+    private Module vf() { return Modules.get().get("volytra-fly"); }
+
+    /** Everything except the flight engine itself; the engine is armed once we are gliding. */
+    private boolean configureVolytra() {
+        Module m = vf();
+        if (m == null) { error("VolytraFly is not installed (module \"volytra-fly\" not found)."); return false; }
+        set(m, "elytra-replace", true);
+        set(m, "replace-durability", Cfg.elytraSwapAt);
+        set(m, "chest-swap", "Always");
+        set(m, "auto-take-off", true);
+        set(m, "no-crash", true);
+        set(m, "autohighway", false);
+        set(m, "auto-pilot", false);
+        if (m.isActive()) m.toggle(); // re-activate so chest-swap puts an elytra on
+        m.toggle();
+        return true;
+    }
+
+    private void armFlight() {
+        Module m = vf();
+        if (m == null) return;
+        if (Cfg.engineHighwayMode) {
+            set(m, "highway-direction", "AwayFromCentre");
+            set(m, "autohighway", true);
+        } else {
+            set(m, "auto-pilot", true);
+        }
+    }
+
+    private void disarmFlight() {
+        Module m = vf();
+        if (m == null) return;
+        set(m, "autohighway", false);
+        set(m, "auto-pilot", false);
+    }
+
+    // ── takeoff ─────────────────────────────────────────────────────────────
+    private void tickTakeoff() {
+        if (!vfConfigured) {
+            if (!configureVolytra()) { fatal("VolytraFly not available"); return; }
+            vfConfigured = true;
+        }
+        if (mc.player.isFallFlying()) {
+            mc.options.keyJump.setDown(false);
+            armFlight();
+            state = State.FLYING;
+            flightStart = tick;
+            lastUpdateTick = tick;
+            notFlying = 0;
+            headingBad = 0;
+            stuckTick = tick;
+            stuckProg = hw.progress(mc.player.getX(), mc.player.getZ());
+            log("airborne - " + (Cfg.engineHighwayMode ? "VolytraFly Autohighway armed" : "autopilot + steering"));
+            return;
+        }
+        // VolytraFly's auto-take-off jumps and opens the elytra after jump is held for 8 ticks
+        takeoffTicks++;
+        mc.options.keyJump.setDown((takeoffTicks % 260) < 220);
+        if (takeoffTicks > 260 * 4) fatal("could not take off");
+    }
+
+    // ── flying ──────────────────────────────────────────────────────────────
+    private void tickFlying() {
+        if (fatalReason != null) { beginLanding(LandReason.FATAL); return; }
+
+        if (!mc.player.isFallFlying()) {
+            if (++notFlying > 40) {
+                notFlying = 0;
+                if (++relaunches > 6) { fatal("keeps falling out of flight"); return; }
+                log("lost flight, relaunching (" + relaunches + ")");
+                disarmFlight();
+                state = State.TAKEOFF;
+                takeoffTicks = 0;
+            }
+            return;
+        }
+        notFlying = 0;
+
+        final double x = mc.player.getX(), z = mc.player.getZ();
+        final double prog = hw.progress(x, z), lat = hw.lateral(x, z);
+        final Vec3 v = mc.player.getDeltaMovement();
+        final double hs = Math.hypot(v.x(), v.z());
+
+        if (!Cfg.engineHighwayMode) {
+            double tx = hw.dx * (prog + Cfg.lookahead) - x, tz = hw.dz * (prog + Cfg.lookahead) - z;
+            mc.player.setYRot((float) Math.toDegrees(Math.atan2(-tx, tz)));
+        }
+
+        // ── direction verification (1 Hz) ──
+        if (tick % 20 == 0) {
+            if (Cfg.requireNether && PlayerUtils.getDimension() != Dimension.Nether) { fatal("left the nether"); return; }
+            if (hs > 0.3) {
+                double err = hw.headingError(v.x(), v.z());
+                headingBad = err > Cfg.maxHeadingError ? headingBad + 1 : 0;
+                if (headingBad >= Cfg.headingBadLimit) {
+                    fatal(String.format("flying %s but %s was expected (%.0f deg off)", hw.compass(v.x(), v.z()), hw.name(), err));
+                    return;
+                }
+            }
+            if (Math.abs(lat) > Cfg.abortLateral) { fatal(String.format("%.0f blocks off the highway axis", lat)); return; }
+            if (tick % 100 == 0) {
+                log(String.format("heading=%s want=%s lat=%.1f prog=%.0f y=%.1f v=%.1f b/s maxOk=%d",
+                    hw.compass(v.x(), v.z()), hw.dir.name(), lat, prog, mc.player.getY(), hs * 20, scanner.maxOk));
+            }
+            if (tick - stuckTick >= Cfg.stuckWindowTicks) {
+                if (prog - stuckProg < Cfg.stuckMinProgress) { fatal("not making progress along the highway"); return; }
+                stuckTick = tick;
+                stuckProg = prog;
+            }
+        }
+
+        // ── problem scan / end of highway (every 30 ticks) ──
+        if (tick % 30 == 0) {
+            try { scan(prog); } catch (RuntimeException e) { log("scan error: " + e); }
+            if (scanner.maxOk < 0 && tick - flightStart > Cfg.noHighwayAfterTicks) {
+                fatal("never saw a highway under the flight path - wrong place?");
+                return;
+            }
+        }
+        if (scanner.hasEnd() && prog >= scanner.endK * hw.len - Cfg.landBeforeEnd) {
+            log("end of " + hw.name() + " reached - landing");
+            beginLanding(LandReason.END);
+            return;
+        }
+
+        // ── elytra upkeep (1 Hz, offset) ──
+        if (tick % 20 == 10) {
+            ItemStack worn = mc.player.getItemBySlot(EquipmentSlot.CHEST);
+            int left = worn.getItem() == Items.ELYTRA ? elytraLeft(worn) : 0;
+            if (spareElytra() == 0 && left <= Cfg.resupplyWornBelow) {
+                log("worn elytra low (" + left + ") and no spares - landing to resupply");
+                beginLanding(LandReason.RESUPPLY);
+                return;
+            }
+        }
+
+        // ── $update every 4 minutes ──
+        if (!updating && tick - lastUpdateTick >= Cfg.updateEveryTicks) {
+            updating = true;
+            lastUpdateTick = tick;
+            armTpaWait(List.of(kitbot));
+            queueChat("/w " + kitbot + " $update " + hw.name());
+            updateDeadline = tick + Cfg.updateReplyTicks;
+        }
+        if (updating) {
+            if (pollTpa()) { updating = false; updateFails = 0; log("update ok"); }
+            else if (tick >= updateDeadline) {
+                updating = false;
+                if (++updateFails >= Cfg.updateMaxFails) fatal("$update got no tpa " + Cfg.updateMaxFails + " times in a row");
+                else warning("update got no tpa (" + updateFails + "/" + Cfg.updateMaxFails + ")");
+            }
+        }
+    }
+
+    private void scan(double prog) {
+        List<HighwayScanner.Problem> problems = scanner.update(prog, Cfg.scanBehind, Cfg.scanAhead, Cfg.endConfirm);
+        if (problems.isEmpty()) return;
+        Map<Long, List<HighwayScanner.Problem>> byChunk = new LinkedHashMap<>();
+        for (HighwayScanner.Problem p : problems) {
+            long key = ((long) (p.x() >> 4) << 32) ^ ((p.z() >> 4) & 0xffffffffL);
+            byChunk.computeIfAbsent(key, k -> new ArrayList<>()).add(p);
+        }
+        for (List<HighwayScanner.Problem> list : byChunk.values()) {
+            HighwayScanner.Problem first = list.get(0);
+            warning("PROBLEM " + list.get(0) + (list.size() > 1 ? " (+" + (list.size() - 1) + " more in this chunk)" : ""));
+            Path f = ChunkSaver.save(first.x() >> 4, first.z() >> 4, hw.name(), list, Cfg.saveCooldownMs);
+            if (f != null) info("saved 3x3 chunks -> " + f);
+        }
+    }
+
+    // ── landing ─────────────────────────────────────────────────────────────
+    private void beginLanding(LandReason reason) {
+        landReason = reason;
+        state = State.LANDING;
+        landTicks = 0;
+        grounded = 0;
+        disarmFlight();
+        Module m = vf();
+        if (m != null && m.isActive()) m.toggle(); // stop VolytraFly pushing us forward
+        mc.options.keyUp.setDown(false);
+        mc.options.keyJump.setDown(false);
+    }
+
+    private void tickLanding() {
+        landTicks++;
+        if (fatalReason != null) landReason = LandReason.FATAL;
+        mc.player.setXRot(12f); // glide gently down
+        if (mc.player.onGround()) grounded++; else grounded = 0;
+        if (grounded < 6 && landTicks < 600) return;
+
+        switch (landReason) {
+            case END -> { state = State.END_UPDATES; endTry = 0; endWaiting = false; endNextAt = tick + 40; }
+            case RESUPPLY -> { supplyTried = true; supply.start(); state = State.RESUPPLY; vfConfigured = false; }
+            case FATAL -> finishRun(fatalReason == null ? "stopped" : fatalReason);
+        }
+    }
+
+    // ── end of highway: $update 6 times, 1 minute apart ─────────────────────
+    private void tickEndUpdates() {
+        if (endWaiting) {
+            if (pollTpa()) {
+                log("end-of-highway update ok");
+                if (Cfg.endStopOnSuccess) { highwayDone("finished " + hw.name()); return; }
+                endWaiting = false;
+                endNextAt = tick + Cfg.endIntervalTicks;
+            } else if (tick >= endDeadline) {
+                endWaiting = false;
+                endNextAt = Math.max(tick, endNextAt);
+            }
+        } else if (tick >= endNextAt) {
+            if (endTry >= Cfg.endTries) { highwayDone("finished " + hw.name() + " (no update confirmed)"); return; }
+            endTry++;
+            log("end-of-highway update " + endTry + "/" + Cfg.endTries);
+            armTpaWait(List.of(kitbot));
+            queueChat("/w " + kitbot + " $update " + hw.name());
+            endWaiting = true;
+            endDeadline = tick + Cfg.updateReplyTicks;
+            endNextAt = tick + Cfg.endIntervalTicks;
+        }
+    }
+
+    // ── inventory ───────────────────────────────────────────────────────────
+    private boolean keep(ItemStack s) {
+        String path = BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
+        return Cfg.keepItems.contains(path) || path.endsWith("shulker_box") || path.endsWith("_pickaxe");
+    }
+
+    /** Throws away broken elytras and anything that isn't whitelisted. */
+    private void cleanInventory() {
+        if (mc.gui.screen() != null || (supply != null && supply.active())) return;
+        int drops = 0;
+        for (int i = 0; i < 36 && drops < 3; i++) {
+            ItemStack s = mc.player.getInventory().getItem(i);
+            if (s.isEmpty()) continue;
+            boolean broken = s.getItem() == Items.ELYTRA && elytraLeft(s) <= Cfg.elytraTossAt;
+            if (broken || !keep(s)) {
+                log("tossing " + BuiltInRegistries.ITEM.getKey(s.getItem()).getPath() + (broken ? " (broken)" : ""));
+                InvUtils.drop().slot(i);
+                drops++;
+            }
+        }
+    }
+
+    // ── finishing ───────────────────────────────────────────────────────────
+    private void fatal(String why) {
+        error("FATAL: " + why);
+        fatalReason = why;
+        if (state == State.LANDING) landReason = LandReason.FATAL;
+        else if (state != State.FLYING && state != State.DONE) finishRun(why);
+    }
+
+    private void finishRun(String msg) {
+        log("done: " + msg);
+        state = State.DONE;
+        mc.options.keyJump.setDown(false);
+        if (Cfg.disconnectOnFinish) {
+            if (mc.getConnection() != null) mc.getConnection().getConnection().disconnect(Component.literal("[THM Bot] " + msg));
+            if (Cfg.quitGameOnFinish) {
+                Thread t = new Thread(() -> {
+                    try { Thread.sleep(2500); } catch (InterruptedException ignored) {}
+                    mc.execute(mc::stop);
+                }, "thm-bot-quit");
+                t.setDaemon(true);
+                t.start();
+            }
+        } else {
+            toggle();
+        }
+    }
+}

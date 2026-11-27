@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "thmbot",
+  "version": "${version}",
+  "name": "THM Highway Bot",
+  "description": "Meteor addon: flies highways with VolytraFly, scans them, talks to kitbot1 and keeps itself stocked with elytras. Runs headless from a config file.",
+  "authors": ["you"],
+  "icon": "assets/thmbot/icon.png",
+  "environment": "client",
+  "entrypoints": { "meteor": ["com.thmbot.ThmBotAddon"] },
+  "custom": {
+    "meteor-client:color": "200,60,60",
+    "modmenu": { "parent": { "id": "meteor-client" } }
+  },
+  "depends": {
+    "java": ">=25",
+    "minecraft": ["${mc_version}"],
+    "meteor-client": "*"
+  },
+  "suggests": { "volytrafly": "*" }
+}
