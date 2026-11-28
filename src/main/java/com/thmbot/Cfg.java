@@ -24,6 +24,7 @@ public final class Cfg {
     public static int authReplyDelayTicks, authMaxTries;
     public static int joinWaitTicks;
     public static boolean quitGameOnFinish;
+    public static boolean forceExitOnQuit;
     public static boolean disconnectOnFinish;
     public static boolean dynamicFpsOff;
     public static int fpsLimit;
@@ -111,6 +112,9 @@ public final class Cfg {
         # When finished or on a fatal error: disconnect, and close the game completely.
         disconnect-on-finish=true
         quit-game-on-finish=true
+        # After you press Quit Game, end the process as soon as Minecraft has saved and closed. Without this the
+        # game hangs for about 15 seconds after closing (Baritone's background threads keep it running).
+        force-exit-on-quit=true
 
         # ── frame rate ──
         # Turn the Dynamic FPS mod off while the bot runs (it slows the game down when the window is in the
@@ -265,6 +269,7 @@ public final class Cfg {
         joinWaitTicks = integer("join-wait-ticks");
         disconnectOnFinish = bool("disconnect-on-finish");
         quitGameOnFinish = bool("quit-game-on-finish");
+        forceExitOnQuit = bool("force-exit-on-quit");
         dynamicFpsOff = bool("dynamic-fps-off");
         fpsLimit = integer("fps-limit");
 

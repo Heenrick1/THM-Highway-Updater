@@ -16,6 +16,7 @@ public class ThmBotAddon extends MeteorAddon {
         Modules.get().add(new HighwayBot());
         Tabs.add(new ThmBotTab()); // "THM Bot" tab in the Right Shift menu
         MeteorClient.EVENT_BUS.subscribe(new Autostart());
+        MeteorClient.EVENT_BUS.subscribe(new QuitFix()); // Quit Game closes the process right away
     }
 
     @Override
