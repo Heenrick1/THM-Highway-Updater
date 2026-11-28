@@ -159,6 +159,7 @@ The ones you'll most likely change (most of them are also in the tab):
 | `fps-limit=60` | How fast the game runs (frames per second) while the bot is on. Set it **lower** (for example `30`) so your computer works less, or `0` to keep your own Max Framerate. Allowed: 10 to 260. Below 30 the flying may get less smooth. |
 | `dynamic-fps-off=true` | If you have the **Dynamic FPS** mod, the bot switches it off while it runs, so the game doesn't slow down when it's in the background. (See "Frame rate" below.) |
 | `auto-next=true` | When a highway is done, go to the next unfinished one. Set `false` to stop after one. |
+| `highway-cooldown-minutes=60` | After a highway has been updated, the bot stays away from it for this many minutes. `0` turns it off. (See "How auto-pick works" below.) |
 | `kit-bots=LegionKits` | Who to ask for elytras when you run out. |
 | `keep-items=...` | Items the bot will **not** throw away. Shulker boxes and pickaxes are always kept. |
 
@@ -299,6 +300,13 @@ https://api.highwaymen.cc (`/highway-lengths`, `/status`) and takes the first hi
 a guess: pave = paved length, dug = mapped length, at `complete-fraction` of `full-length-*`. Compare the
 `pick:` chat lines with the real numbers and tune those settings. If the first pick fails after `api-retries`
 tries, a real `highway=` direction is flown as a backup; `highway=auto` has no backup and stops.
+
+**Cooldown.** Once a highway has been updated, the bot does not pick it again for `highway-cooldown-minutes`
+(60 by default). A highway counts as updated when this bot finishes it, or when the THM API shows another
+player working on it (the API has no "last updated" time, so a live worker is the best sign). The times are
+saved in `.minecraft/meteor-client/thm-bot/highway-cooldowns.properties`, so they survive restarts. If every
+free highway is on cooldown, the bot says so in chat, waits and asks THM again (at most every 5 minutes)
+instead of flying one again. Delete that file to clear all cooldowns.
 
 ### How reconnect autostart works
 

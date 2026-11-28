@@ -234,17 +234,50 @@ public class HighwayBot extends Module {
             return;
         }
         pickFuture = null;
+        pickTries = 1;
+        rememberOtherWorkers(snap);
         List<String> why = new ArrayList<>();
-        ThmApi.Pick pick = ThmApi.pickNext(snap, visited, flip, why);
+        long[] wait = new long[1];
+        ThmApi.Pick pick = ThmApi.pickNext(snap, visited, flip, why, wait);
         for (String w : why) log("pick: " + w);
+        if (pick == null && wait[0] > 0) {
+            // every free highway was updated less than highway-cooldown-minutes ago: wait instead of flying one again.
+            // Ask again after at most 5 minutes, in case the API shows something new.
+            long waitMs = Math.min(wait[0] + 5_000, 5 * 60_000L);
+            info("All free highways were updated recently. The next one comes off cooldown in "
+                + Cooldowns.pretty(wait[0]) + ". Asking THM again in " + Cooldowns.pretty(waitMs) + ".");
+            pickRetryAt = tick + (int) (waitMs / 50);
+            return;
+        }
         if (pick == null) { finishRun("no incomplete highway without workers left"); return; }
         log("next highway: " + pick.highway().name() + " (" + pick.reason() + ")");
         beginHighway(pick.highway(), true); // always $goto: we are wherever the last highway ended
     }
 
+    /**
+     * Highways other players are working on right now count as updated by them, so they go on cooldown too.
+     * Our own name is left out, so a bot that reconnects can still carry on with its own highway.
+     */
+    private void rememberOtherWorkers(ThmApi.Snapshot snap) {
+        String me = mc.player != null ? mc.player.getName().getString() : "";
+        long now = System.currentTimeMillis();
+        for (Map.Entry<String, List<ThmApi.Worker>> e : snap.workers().entrySet()) {
+            for (ThmApi.Worker w : e.getValue()) {
+                if (w.username().equalsIgnoreCase(me)) continue;
+                long t = w.timestamp() > 0 && w.timestamp() <= now ? w.timestamp() : now;
+                Cooldowns.mark(e.getKey(), t);
+            }
+        }
+    }
+
     /** One highway is finished: carry on with the next one from the API, or stop. */
     private void highwayDone(String msg) {
         log("done: " + msg);
+        if (hw != null) {
+            Cooldowns.mark(ThmApi.key(hw.dir, hw.dug), System.currentTimeMillis());
+            if (Cfg.highwayCooldownMs > 0)
+                log(hw.name() + " will not be picked again for " + Cooldowns.pretty(Cfg.highwayCooldownMs));
+        }
         if (Cfg.autoNext) {
             startPick();
         } else {

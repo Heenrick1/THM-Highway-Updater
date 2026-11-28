@@ -86,6 +86,8 @@ public class ThmBotTab extends Tab {
         bool(hw, "dug", "Dug highway", "The highway is a dug one instead of a paved one.", false);
         bool(hw, "obsidian", "Obsidian in the middle", "The paved highway has 3 obsidian in the middle (most do).", true);
         bool(hw, "auto-next", "Go on to the next highway", "After finishing a highway, ask THM for the next unfinished one and fly that too.", true);
+        integer(hw, "highway-cooldown-minutes", "Wait before same highway again",
+            "Minutes to stay away from a highway after it was updated (by this bot, or someone else THM shows working on it). 0 = off.", 60, 0, 1440);
         bool(hw, "send-goto", "Ask kitbot to take me there", "Start by sending \"/w <kitbot> $goto <highway>\". Turn off if you already stand on the highway.", true);
         string(hw, "kitbot", "Kitbot name", "Name of the bot that answers $goto and $update.", "kitbot1");
         bool(hw, "flip-east-west", "Flip east and west", "Treat East as -X and West as +X (how the THM guide words the straight highways). Off = normal Minecraft directions.", false);

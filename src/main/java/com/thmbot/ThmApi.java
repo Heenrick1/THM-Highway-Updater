@@ -29,7 +29,10 @@ public final class ThmApi {
     /** Mapped lengths of one nether road, in blocks. */
     public record Length(long paved, long total) {}
 
-    public record Snapshot(Map<Highway.Dir, Length> lengths, Set<String> busyKeys) {}
+    /** One live worker from /status: who, and their last heartbeat (Unix ms). */
+    public record Worker(String username, long timestamp) {}
+
+    public record Snapshot(Map<Highway.Dir, Length> lengths, Set<String> busyKeys, Map<String, List<Worker>> workers) {}
 
     public record Pick(Highway highway, String reason) {}
 
@@ -65,7 +68,26 @@ public final class ThmApi {
         }
         // /status only lists roads that have at least one live worker; keys are "N" (paved) and "DugN" (dug)
         Set<String> busy = new HashSet<>(statusJson.keySet());
-        return new Snapshot(lengths, busy);
+        Map<String, List<Worker>> workers = new HashMap<>();
+        for (String k : statusJson.keySet()) {
+            List<Worker> list = new ArrayList<>();
+            JsonElement road = statusJson.get(k);
+            if (road != null && road.isJsonObject()) {
+                JsonElement ws = road.getAsJsonObject().get("workers");
+                if (ws != null && ws.isJsonArray()) {
+                    for (JsonElement w : ws.getAsJsonArray()) {
+                        if (!w.isJsonObject()) continue;
+                        JsonObject o = w.getAsJsonObject();
+                        String name = o.has("username") && o.get("username").isJsonPrimitive() ? o.get("username").getAsString() : "";
+                        long ts = 0;
+                        try { if (o.has("timestamp")) ts = o.get("timestamp").getAsLong(); } catch (RuntimeException ignored) {}
+                        list.add(new Worker(name, ts));
+                    }
+                }
+            }
+            workers.put(k, list);
+        }
+        return new Snapshot(lengths, busy, workers);
     }
 
     /** Full length of a road in blocks, measured from spawn (see the full-length-* settings). */
@@ -87,10 +109,14 @@ public final class ThmApi {
     }
 
     /**
-     * The first highway, in the configured order, that is not complete, has no live workers, and has not
-     * been visited this session. Returns null if there is none.
+     * The first highway, in the configured order, that is not complete, has no live workers, has not
+     * been visited this session and is not on cooldown (updated less than highway-cooldown-minutes ago).
+     * Returns null if there is none. If any highway was skipped only because of the cooldown,
+     * {@code waitMs[0]} is set to how long until the first one comes off cooldown (otherwise 0).
      */
-    public static Pick pickNext(Snapshot s, Set<String> visited, boolean flip, List<String> log) {
+    public static Pick pickNext(Snapshot s, Set<String> visited, boolean flip, List<String> log, long[] waitMs) {
+        long now = System.currentTimeMillis();
+        waitMs[0] = 0;
         for (String mode : Cfg.autoModes) {
             boolean dug = mode.equalsIgnoreCase("dug");
             for (String name : Cfg.autoOrder) {
@@ -102,6 +128,12 @@ public final class ThmApi {
                 if (visited.contains(k)) { log.add(k + ": already done this session"); continue; }
                 if (complete(s, d, dug)) { log.add(k + ": complete (" + have + ")"); continue; }
                 if (s.busyKeys().contains(k)) { log.add(k + ": has workers"); continue; }
+                long left = Cooldowns.remainingMs(k, now);
+                if (left > 0) {
+                    log.add(k + ": updated recently, skipping for " + Cooldowns.pretty(left) + " more");
+                    if (waitMs[0] == 0 || left < waitMs[0]) waitMs[0] = left;
+                    continue;
+                }
                 log.add(k + ": FREE (" + have + ")");
                 return new Pick(new Highway(d, dug, !dug && Cfg.autoObsidian, flip), k + " " + have);
             }

@@ -77,6 +77,7 @@ public final class Cfg {
     public static double completeFraction;
     public static long fullLengthCardinal, fullLengthDiagonal;
     public static int apiRetries;
+    public static long highwayCooldownMs;
 
     private static Properties p = new Properties();
 
@@ -226,6 +227,10 @@ public final class Cfg {
         full-length-diagonal=42426360
         # Tries (30 s apart) before giving up when the API is unreachable.
         api-retries=3
+        # After a highway has been updated (finished by this bot, or someone else was seen working on it in the
+        # THM API), do not pick it again for this many minutes. Remembered in thm-bot/highway-cooldowns.properties
+        # so it survives restarts. 0 = off.
+        highway-cooldown-minutes=60
 
         # ── inventory whitelist (registry names; shulker boxes and pickaxes are always kept) ──
         inventory-every-seconds=5
@@ -359,6 +364,7 @@ public final class Cfg {
         fullLengthCardinal = (long) dbl("full-length-cardinal");
         fullLengthDiagonal = (long) dbl("full-length-diagonal");
         apiRetries = Math.max(1, integer("api-retries"));
+        highwayCooldownMs = Math.max(0, integer("highway-cooldown-minutes")) * 60_000L;
     }
 
     /**
