@@ -88,12 +88,17 @@ public final class Autostart {
 
     @EventHandler
     private void onMessage(ReceiveMessageEvent event) {
-        String t = event.getMessage().getString().toLowerCase(Locale.ROOT);
+        // ignores our own notices, so a notice we print can never trigger this handler again
+        ChatFilter.handle(event.getMessage().getString(), this::onChatLine);
+    }
+
+    private void onChatLine(String line) {
+        String t = line.toLowerCase(Locale.ROOT);
 
         // the lobby's "Please enter the server through the portal": we are in the lobby, so the portal walk
         // must be done (again) before the bot can fly, even if we thought it was done already
         // (player chat starts with "<name>", so a player typing the same words does not trigger it)
-        if (t.contains("enter the server through the portal") && !t.trim().startsWith("<") && (armed || botRunning())) {
+        if (t.contains("enter the server through the portal") && !t.trim().startsWith("<") && !ChatFilter.isWhisper(line) && (armed || botRunning())) {
             if (portals.backInLobby()) {
                 HighwayBot bot = Modules.get().get(HighwayBot.class);
                 if (bot != null && bot.isActive()) {
@@ -105,6 +110,8 @@ public final class Autostart {
         }
 
         if (!Cfg.autoLogin || authed || Cfg.loginPassword.isEmpty()) return;
+        // login prompts come from the server, never from players (public chat "<name> ..." or whispers)
+        if (t.trim().startsWith("<") || ChatFilter.isWhisper(line)) return;
 
         // success lines from the usual auth plugins
         if (t.contains("successfully logged in") || t.contains("successfully registered")
