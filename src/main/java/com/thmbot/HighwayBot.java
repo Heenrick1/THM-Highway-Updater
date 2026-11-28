@@ -137,6 +137,8 @@ public class HighwayBot extends Module {
         startFallback = null;
 
         if (!startupChecks()) return;
+        if (Cfg.dynamicFpsOff) { String m = DynamicFps.turnOff(); if (m != null) log(m); }
+        { String m = FpsLimit.apply(Cfg.fpsLimit); if (m != null) log(m); }
 
         Highway h = null;
         if (!Cfg.isAuto()) {
@@ -274,6 +276,13 @@ public class HighwayBot extends Module {
         if (state == State.FLYING || state == State.TAKEOFF) disarmFlight();
         pickFuture = null;
         state = State.DONE;
+        restoreFps();
+    }
+
+    /** Puts Dynamic FPS and the player's Max Framerate back the way they were before the bot started. */
+    private static void restoreFps() {
+        DynamicFps.restore();
+        FpsLimit.restore();
     }
 
     // ═════════════════════════════════════════════════════════════════════════
@@ -699,6 +708,7 @@ public class HighwayBot extends Module {
     private void finishRun(String msg) {
         log("done: " + msg);
         state = State.DONE;
+        restoreFps();
         mc.options.keyJump.setDown(false);
         if (Cfg.disconnectOnFinish) {
             Autostart.stoppedOnPurpose(); // so autostart-on-reconnect does not start it all over again

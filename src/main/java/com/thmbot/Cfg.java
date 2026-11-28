@@ -25,6 +25,8 @@ public final class Cfg {
     public static int joinWaitTicks;
     public static boolean quitGameOnFinish;
     public static boolean disconnectOnFinish;
+    public static boolean dynamicFpsOff;
+    public static int fpsLimit;
 
     // spawn lobby portals
     public static boolean portalsEnabled;
@@ -107,6 +109,15 @@ public final class Cfg {
         # When finished or on a fatal error: disconnect, and close the game completely.
         disconnect-on-finish=true
         quit-game-on-finish=true
+
+        # ── frame rate ──
+        # Turn the Dynamic FPS mod off while the bot runs (it slows the game down when the window is in the
+        # background, which is where the bot usually is). It comes back on when the bot stops. Does nothing if
+        # you don't have Dynamic FPS.
+        dynamic-fps-off=true
+        # Max frame rate while the bot runs (10 to 260). Lower = less work for your computer. Below 30 the
+        # flying may get less smooth. 0 = don't touch your own Max Framerate setting.
+        fps-limit=60
 
         # ── spawn lobby portals ──
         # After logging in, walk through the nether portals of the spawn lobbies (uses Baritone through Meteor's
@@ -246,6 +257,8 @@ public final class Cfg {
         joinWaitTicks = integer("join-wait-ticks");
         disconnectOnFinish = bool("disconnect-on-finish");
         quitGameOnFinish = bool("quit-game-on-finish");
+        dynamicFpsOff = bool("dynamic-fps-off");
+        fpsLimit = integer("fps-limit");
 
         portalsEnabled = bool("spawn-portals");
         portalCount = integer("portal-count");

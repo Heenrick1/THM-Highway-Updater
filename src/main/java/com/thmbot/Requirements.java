@@ -94,6 +94,10 @@ public final class Requirements {
         if (Cfg.elytraTossAt >= Cfg.elytraSwapAt)
             warn.add("elytra-toss-at (" + Cfg.elytraTossAt + ") should be lower than elytra-swap-at (" + Cfg.elytraSwapAt + ")");
         if (Cfg.updateEveryTicks <= 0) err.add("update-every-minutes must be 1 or more");
+        if (Cfg.fpsLimit != 0 && (Cfg.fpsLimit < 10 || Cfg.fpsLimit > 260))
+            err.add("fps-limit=" + Cfg.fpsLimit + " must be between 10 and 260 (or 0 to leave your own Max Framerate alone)");
+        else if (Cfg.fpsLimit != 0 && Cfg.fpsLimit < 30)
+            warn.add("fps-limit=" + Cfg.fpsLimit + " is low - flying may get less smooth. 30 or more is safer");
         if (Cfg.chatDelayTicks < 10) warn.add("chat-delay-ticks=" + Cfg.chatDelayTicks + " is very low - the server may kick you for spam");
 
         // keep-items: names must be real items, or that item gets thrown away
@@ -166,6 +170,14 @@ public final class Requirements {
 
     // ── other mods ──────────────────────────────────────────────────────────
     private static void checkMods(List<String> warn) {
+        if (DynamicFps.installed()) {
+            if (!Cfg.dynamicFpsOff)
+                warn.add("Dynamic FPS is installed and dynamic-fps-off=false: when the game is in the background it slows down. "
+                    + "Set dynamic-fps-off=true, or press its \"Disable Dynamic FPS\" key yourself");
+            else if (!DynamicFps.controllable())
+                warn.add("Dynamic FPS is installed but the bot cannot switch it off (different version?). Turn it off yourself: "
+                    + "Mods > Dynamic FPS > untick Enable, or set \"enabled\": false in config/dynamic_fps.json");
+        }
         if (Cfg.autostartOnReconnect) {
             Module reconnect = Modules.get().get("auto-reconnect");
             if (reconnect != null && !reconnect.isActive())

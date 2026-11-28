@@ -92,6 +92,8 @@ The ones you'll most likely change:
 | `login-password=` | Your server password. Leave it empty and the bot makes one and writes it here. Keep it safe! |
 | `autostart=true` | The bot switches on by itself about 15 seconds after you join. Set `false` to start it yourself. |
 | `autostart-on-reconnect=true` | If you get disconnected while the bot is running, it switches itself back on after you rejoin. Set `false` to turn this off. (See "Reconnecting" below.) |
+| `fps-limit=60` | How fast the game runs (frames per second) while the bot is on. Set it **lower** (for example `30`) so your computer works less, or `0` to keep your own Max Framerate. Allowed: 10 to 260. Below 30 the flying may get less smooth. |
+| `dynamic-fps-off=true` | If you have the **Dynamic FPS** mod, the bot switches it off while it runs, so the game doesn't slow down when it's in the background. (See "Frame rate" below.) |
 | `auto-next=true` | When a highway is done, go to the next unfinished one. Set `false` to stop after one. |
 | `kit-bots=LegionKits` | Who to ask for elytras when you run out. |
 | `keep-items=...` | Items the bot will **not** throw away. Shulker boxes and pickaxes are always kept. |
@@ -144,6 +146,25 @@ The bot does **not** restart after it stopped on purpose (it finished, or hit a 
 Leaving the server yourself (Esc > Disconnect) while the bot is running counts as a disconnect too, so
 switch the bot off first if you don't want it to start again next time you join.
 
+### Frame rate (FPS) and Dynamic FPS
+
+While the bot is on it sets Minecraft's **Max Framerate** to `fps-limit` (60 unless you change it). When the
+bot stops, your own setting comes back.
+
+- **Want it lower?** Open the settings file, change `fps-limit=60` to e.g. `fps-limit=30`, save, and turn the
+  bot on again. 30 is a good "save my computer" value. Don't go below 20 unless you have to.
+- It also sets Minecraft's **Reduce FPS when** option to *Minimized* while it runs. The normal setting (*AFK*)
+  slows the game down when nobody touches the keyboard, and a bot never touches it.
+
+**Dynamic FPS** is a popular mod that makes the game slower (or even stop drawing) when the window is in the
+background or minimized. If you have it, the bot switches it off when it starts (chat says `turned Dynamic
+FPS off while the bot runs`) and back on when it stops. Your Dynamic FPS settings file is not changed. If you
+don't have Dynamic FPS, nothing happens.
+
+If chat ever says `could not turn Dynamic FPS off`, turn it off yourself: open **Mods** on the title screen,
+click **Dynamic FPS**, open its settings and untick **Enable** (or press its *Disable Dynamic FPS* key, which
+you can set under Options > Controls > Key Binds).
+
 ### What the chat messages mean
 
 The bot writes to your chat (only you can see it). These are the ones to know:
@@ -161,6 +182,8 @@ The bot writes to your chat (only you can see it). These are the ones to know:
 | `asking the THM API ...` | It's asking THM's website which highway to do. |
 | `next highway: ...` | It picked a highway from THM's website. |
 | `reconnected - turning the bot back on ...` | You got disconnected while it was running; it's starting again. |
+| `turned Dynamic FPS off while the bot runs` | It switched the Dynamic FPS mod off so the game stays fast in the background. |
+| `max framerate set to 60 FPS ...` | It set the game's frame rate for the run (from `fps-limit`). |
 | `done: ...` | It has stopped. The message says why. |
 
 Everything in chat is also saved in `.minecraft/logs/latest.log`. Send that file if you need help.
