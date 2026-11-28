@@ -1,8 +1,9 @@
 # Testing the bot in the real game
 
-The code compiles, but nobody has run it in Minecraft yet. This checklist walks you through the first real
-test, one step at a time. Tick each box as you go. When something does not match, write down exactly what
-you saw (a screenshot of chat is perfect) so the code can be fixed.
+Thanks for trying the bot! You're one of the first people to run it in Minecraft, so a few things might
+not work yet. This checklist walks you through your first run, one step at a time. Tick each box as you go.
+When something doesn't match, write down exactly what you saw (a screenshot of chat is perfect) and report
+it, so it can be fixed.
 
 **Tip:** do the first test with a normal game window, not headless. It is much easier to see what is
 happening.
@@ -20,11 +21,10 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
       This adds a "fabric-loader-0.19.5-26.3" profile to the launcher.
 - [ ] Open your `.minecraft/mods` folder. On Windows: press `Win + R`, type `%appdata%\.minecraft\mods`,
       press Enter. (Create the `mods` folder if it does not exist.)
-- [ ] Download the jars from the GitHub **Actions** tab (see "Get the jar" in [README.md](README.md)), unzip
-      them, and put these in `mods`:
+- [ ] Download the file ending in `-all-in-one.jar` from the
+      [Releases page](https://github.com/Heenrick1/THM-Highway-Updater/releases) and put these in `mods`:
   - [ ] Meteor Client (26.3 build)
-  - [ ] THM Highway Bot jar, **or** the all-in-one jar if the Build run offers it
-  - [ ] VolytraFly jar (**only** if you did not use the all-in-one jar; never both)
+  - [ ] the `-all-in-one.jar` (it already has VolytraFly inside, so don't add a separate VolytraFly jar)
   - [ ] AnarchyMod (needed for 6b6t)
   - [ ] Baritone for 26.3, if you can find one (optional; used for the spawn portals)
 - [ ] Start the game with the Fabric profile. It should reach the main menu without crashing.
