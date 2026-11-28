@@ -1,98 +1,184 @@
-# THM Highway Bot (Meteor addon, Minecraft 26.3)
+# THM Highway Bot
 
-Flies a Nether highway on 6b6t with **VolytraFly**, then looks after the flight: direction checks, a problem
-scan with 3x3 chunk saves, `$goto` / `$update` with kitbot1, `/tpy`, elytra resupply, and inventory cleaning.
-It does not dig or pave (that needs THM's Highway Builder, which this addon does not include).
+**A bot that flies Nether highways on 6b6t for you and reports your progress to THM.**
 
-## Status
+You stand at a highway in the Nether, switch the bot on, and it takes it from there. It flies the
+highway with an elytra, keeps you on course, tells THM's `kitbot1` how far you got, gets you new elytras
+when yours wear out, and saves the chunks around any broken bits of highway it passes. When one highway is
+done it can pick the next unfinished one by itself.
 
-- **It compiles.** The GitHub Actions **Build** workflow builds the addon jar and the VolytraFly jar
-  successfully (see the Actions tab).
-- **It has not been run in the real game yet.** Several things (chat wording, VolytraFly setting names,
-  East/West, floor heights) are educated guesses. Follow **[TESTING.md](TESTING.md)** for a step-by-step
-  checklist to try it in Minecraft and check each guess.
+> **Heads up:** this is version 0.1.0 and it has not been tried on the real server yet. Some things
+> (like the exact wording of chat messages) are educated guesses. If you are one of the first people to
+> use it, please follow **[TESTING.md](TESTING.md)**. It walks you through a careful first run.
+
+It does **not** dig or pave highways. It only flies them and keeps track.
+
+---
+
+## What the bot does for you
+
+- **Flies the highway** using the VolytraFly addon (it's packed into the bot, so you don't need to get it).
+- **Keeps you on the right road.** It checks your direction all the time and stops if you drift too far.
+- **Talks to kitbot1.** It sends `$goto` at the start, `$update` every 4 minutes while flying, and again at
+  the end, and it accepts kitbot1's teleport requests for you.
+- **Keeps you stocked with elytras.** When they run low it unpacks shulkers from your inventory, then
+  tries your ender chest, then asks LegionKits for a kit (and accepts their teleport).
+- **Cleans your inventory** every 5 seconds. It throws away broken elytras and anything that isn't on your
+  "keep" list.
+- **Saves chunks around problems** like holes, lava, stray blocks or missing railings, so they can be fixed.
+- **Picks the next highway** that isn't finished and has nobody working on it, using THM's website.
+- **Logs in for you** on cracked accounts (`/register` and `/login`) and walks through the spawn lobby
+  portals.
+
+---
 
 ## What you need
 
-| Thing | Version |
+| What | Version | Where to get it |
+| --- | --- | --- |
+| Minecraft | 26.3 | your launcher |
+| Java | 25 | e.g. "Temurin 25" from adoptium.net |
+| Fabric Loader | 0.19.5 | fabricmc.net/use |
+| Meteor Client | 26.3 build | meteorclient.com |
+| AnarchyMod | latest | mod.6b6t.org (6b6t needs it) |
+| Baritone (optional) | 26.3 build | only helps with walking through the spawn portals |
+
+---
+
+## Install it (step by step)
+
+1. **Install Java 25** and **Fabric Loader 0.19.5 for Minecraft 26.3**. The Fabric installer adds a
+   "fabric-loader" profile to your Minecraft launcher.
+2. **Download the bot.** Go to the
+   [Releases page](https://github.com/Heenrick1/THM-Highway-Updater/releases), open the newest release
+   and download the file that ends in **`-all-in-one.jar`**. That single file has the bot and VolytraFly.
+3. **Open your mods folder.** On Windows press `Win + R`, type `%appdata%\.minecraft\mods` and press Enter.
+   If there is no `mods` folder, make one.
+4. **Put these jars in the mods folder:**
+   - the `-all-in-one.jar` you just downloaded
+   - Meteor Client
+   - AnarchyMod
+   - Baritone, if you have one
+
+   Do **not** also add a separate VolytraFly jar. It is already inside the all-in-one jar, and having it
+   twice stops the game from starting.
+5. **Start Minecraft** with the Fabric profile. In the main menu you should see Meteor's name in the
+   corner. That means it loaded.
+
+---
+
+## Set it up
+
+The first time you start the game, the bot makes a settings file for you:
+
+```
+.minecraft/meteor-client/thm-bot.properties
+```
+
+Close the game, open that file with Notepad (right click > Open with > Notepad), change what you want and
+save it. Every setting has a short explanation above it (the lines starting with `#`).
+
+The ones you'll most likely change:
+
+| Setting | What it does |
 | --- | --- |
-| Minecraft | 26.3 |
-| Fabric Loader | 0.19.5 |
-| Java | 25 |
-| Meteor Client | 26.3 build |
-| VolytraFly | 26.3 build (built for you by the Build workflow, or nested inside the all-in-one jar) |
-| AnarchyMod | needed to join 6b6t (from mod.6b6t.org) |
-| Baritone (optional) | used to walk through the spawn portals, if a 26.3 build exists |
+| `highway=NE` | Which highway to fly: `N S E W NE NW SE SW`, or `auto` to let the bot pick one. |
+| `dug=false` | Set to `true` for a dug highway instead of a paved one. |
+| `login-password=` | Your server password. Leave it empty and the bot makes one and writes it here. Keep it safe! |
+| `autostart=true` | The bot switches on by itself about 15 seconds after you join. Set `false` to start it yourself. |
+| `auto-next=true` | When a highway is done, go to the next unfinished one. Set `false` to stop after one. |
+| `kit-bots=LegionKits` | Who to ask for elytras when you run out. |
+| `keep-items=...` | Items the bot will **not** throw away. Shulker boxes and pickaxes are always kept. |
 
-Fabric API is not required by AnarchyMod; add it only if Meteor asks for it.
+**After updating the bot to a new version**, delete this file once and start the game again, so the new
+settings get added to it.
 
-## Get the jar
+---
 
-**Easiest:** open the repo on GitHub, click **Releases** on the right side, and download the file ending
-in `-all-in-one.jar` from the newest release. That one jar has the bot and VolytraFly inside.
+## Use it
 
-**Newest build (may be newer than the release):**
+1. Join the server with elytras and firework rockets in your inventory.
+2. Go to the start of the highway you want in the Nether (or let the bot do it with `$goto`).
+3. Turn the bot on. Either:
+   - press **Right Shift** to open Meteor's menu, look under **Movement** and click **THM Highway Bot**, or
+   - type `.toggle thm-highway-bot` in chat.
 
-1. Open the repo on GitHub and click the **Actions** tab.
-2. Click the newest **Build** run with a green tick (it runs on every push; you can also start one with
-   **Run workflow**).
-3. Scroll down to **Artifacts** and download `THM-Highway-Bot` (and `VolytraFly`). If the run also shows
-   `THM-Highway-Bot-All-In-One`, download that instead: it already has VolytraFly inside.
-4. Each download is a `.zip`. Unzip it to get the `.jar` file.
+   With `autostart=true` you don't need to do this, it turns on by itself.
+4. **To stop it**, do the same thing again (click it, or type `.toggle thm-highway-bot`).
 
-Building on your own computer instead: install Java 25, then run `./gradlew build` in the repo folder.
-The jar ends up in `build/libs/THM-Highway-Bot-0.1.0.jar`.
+### What the chat messages mean
 
-## Install
+The bot writes to your chat (only you can see it). These are the ones to know:
 
-Put these jars in your `.minecraft/mods` folder: Meteor Client, the THM Highway Bot jar, VolytraFly
-(skip this one if you use the all-in-one jar, or Fabric will complain about a duplicate mod), and AnarchyMod.
+| You see | It means |
+| --- | --- |
+| `startup checks passed` | Everything it needs is there. It's about to start. |
+| `check: ...` | A warning. The bot still runs, but have a look (e.g. "no firework rockets in your inventory"). |
+| `MISSING: ...` then `Not starting: ...` | Something important is missing. Fix what it says and turn the bot on again. |
+| `airborne - VolytraFly Autohighway armed` | It has taken off and is flying the highway. |
+| `update ok` | kitbot1 got your progress update. |
+| `tp request from kitbot1 -> /tpy` | It accepted a teleport request for you. |
+| `saved 3x3 chunks -> ...` | It found a problem on the highway and saved the area. |
+| `tossing ...` | It threw away an item that isn't on your keep list. |
+| `next highway: ...` | It finished one and picked the next. |
+| `done: ...` | It has stopped. The message says why. |
 
-## Startup checks
+Everything in chat is also saved in `.minecraft/logs/latest.log`. Send that file if you need help.
 
-When the bot is turned on it first checks that it has what it needs: VolytraFly and the settings it
-uses, a valid settings file, an elytra, fireworks, and (if used) Baritone and AnarchyMod. Problems are
-printed in chat: `check:` lines are warnings, `MISSING:` lines stop the bot from starting. See the table
-in [TESTING.md](TESTING.md).
+---
 
-## Making a release
+## If something goes wrong
 
-1. On GitHub, click **Actions**, then **Build** in the list on the left.
-2. Click **Run workflow** (on the right), type a version such as `v0.1.0` into the box, and click the green
-   **Run workflow** button.
-3. When the run is green, the release with the jars attached is on the **Releases** page.
+- **The game crashes on start:** usually a wrong version, or VolytraFly is in the mods folder twice. The
+  crash screen names the mod that caused it.
+- **The bot says `MISSING:`:** read the rest of the line, it tells you what to fix. [TESTING.md](TESTING.md)
+  has a table of every check.
+- **It doesn't log in:** the server's login message might be worded differently than expected. Take a
+  screenshot of it and report it.
+- **It flies the wrong way on East or West:** set `flip-east-west=true` in the settings file.
+- **It doesn't accept a teleport:** look for a chat line starting with `unmatched teleport line` and report
+  it.
 
-Each version can be released once; for a new one use a new number (`v0.1.1`, `v0.2.0`...).
+---
 
-## Configure
+## For developers
 
-The first launch writes `.minecraft/meteor-client/thm-bot.properties`. Close the game, open that file in a
-text editor (Notepad is fine), change what you need (highway, login password, kit bots...) and save.
-Lines starting with `#` are explanations. `autostart=true` switches the bot on about 15 s after joining, so
-no GUI is needed. After updating the addon, delete the file once so the new settings are written into it.
+<details>
+<summary>Building, releases, headless and technical notes</summary>
 
-## Run headless
+### Building
+
+GitHub Actions builds everything on every push (**Actions** tab > **Build**): the bot jar, VolytraFly
+(from `Volizray/VolytraFly-Addon`), and the all-in-one jar (`scripts/bundle.py` nests VolytraFly inside the
+bot jar). Locally: Java 25, then `./gradlew build` gives `build/libs/THM-Highway-Bot-0.1.0.jar`.
+
+### Making a release
+
+1. **Actions** > **Build** > **Run workflow**, type a version such as `v0.1.1`, click **Run workflow**.
+2. When it's green, the release with all three jars is on the **Releases** page.
+
+Each version number can only be released once.
+
+### Running headless
 
 `scripts/run-headless.sh` (HeadlessMC). `MODE=xvfb` uses a virtual screen if the patched-LWJGL mode
-crashes. Not tested yet: get it working with a normal window first.
+crashes. Untested: get it working with a normal window first.
 
-## Auto-pick (THM API)
+### How auto-pick works
 
-With `highway=auto`, or after any highway finishes while `auto-next=true`, the bot reads
-https://api.highwaymen.cc (`/highway-lengths`, `/status`) and goes on to the first highway, in `auto-order` /
-`auto-modes`, that is **not complete**, has **no live workers**, and has not been visited this session. It
-then sends `$goto` and flies it. When nothing is left, or the API stays unreachable, it disconnects.
-"Complete" is a guess: pave = paved length, dug = mapped length, at `complete-fraction` of `full-length-*`.
-Check the `pick:` lines in chat against the real API numbers and tune those three settings.
+With `highway=auto`, or after a highway finishes while `auto-next=true`, the bot reads
+https://api.highwaymen.cc (`/highway-lengths`, `/status`) and takes the first highway in `auto-order` /
+`auto-modes` that is not complete, has no live workers and hasn't been visited this session. "Complete" is
+a guess: pave = paved length, dug = mapped length, at `complete-fraction` of `full-length-*`. Compare the
+`pick:` chat lines with the real numbers and tune those settings.
 
-## Things still to check
+### Still unverified
 
-All of these are listed with how to check them in [TESTING.md](TESTING.md):
+See [TESTING.md](TESTING.md) section 4 for how to check each one:
 
-- E/W: the THM guide says East = -X but NE = +X/-Z. Default is vanilla (East = +X); set
-  `flip-east-west=true` if the server differs.
+- East/West: the THM guide says East = -X but NE = +X/-Z. Default is vanilla (East = +X).
 - Floor heights `pave-floor-y=120`, `dug-floor-y=119`.
-- tpa message wording: unmatched lines are logged; add a pattern in `HighwayBot.TPA_PATTERNS`.
-- Login wording of 6b6t's `/register` / `/login` messages.
-- VolytraFly setting names are looked up by name (`autohighway`, `elytra-replace`, ...). A missing one is
-  skipped silently.
+- tpa and login message wording (`HighwayBot.TPA_PATTERNS`, `Autostart`).
+- VolytraFly setting names, looked up by name. The startup checks now report missing ones.
+
+</details>
