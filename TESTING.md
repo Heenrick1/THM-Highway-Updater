@@ -1,0 +1,156 @@
+# Testing the bot in the real game
+
+The code compiles, but nobody has run it in Minecraft yet. This checklist walks you through the first real
+test, one step at a time. Tick each box as you go. When something does not match, write down exactly what
+you saw (a screenshot of chat is perfect) so the code can be fixed.
+
+**Tip:** do the first test with a normal game window, not headless. It is much easier to see what is
+happening.
+
+**Where the bot talks to you:** the bot writes its messages into your own chat (only you can see them).
+Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy to send when asking for help.
+
+---
+
+## 1. Install
+
+- [ ] Install **Java 25** (for example "Temurin 25" from adoptium.net). The Minecraft launcher you use must
+      run the game with Java 25.
+- [ ] Install **Fabric Loader 0.19.5** for **Minecraft 26.3** with the Fabric installer (fabricmc.net/use).
+      This adds a "fabric-loader-0.19.5-26.3" profile to the launcher.
+- [ ] Open your `.minecraft/mods` folder. On Windows: press `Win + R`, type `%appdata%\.minecraft\mods`,
+      press Enter. (Create the `mods` folder if it does not exist.)
+- [ ] Download the jars from the GitHub **Actions** tab (see "Get the jar" in [README.md](README.md)), unzip
+      them, and put these in `mods`:
+  - [ ] Meteor Client (26.3 build)
+  - [ ] THM Highway Bot jar, **or** the all-in-one jar if the Build run offers it
+  - [ ] VolytraFly jar (**only** if you did not use the all-in-one jar; never both)
+  - [ ] AnarchyMod (needed for 6b6t)
+  - [ ] Baritone for 26.3, if you can find one (optional; used for the spawn portals)
+- [ ] Start the game with the Fabric profile. It should reach the main menu without crashing.
+  - If it crashes, the crash screen or `.minecraft/logs/latest.log` names the mod that failed. Save that file.
+- [ ] In the main menu, Meteor shows its name in the corner. Press **Right Shift** to open Meteor's menu.
+      Under **Movement** you should see **THM Highway Bot**, and VolytraFly should be there too.
+
+## 2. Edit the settings file
+
+- [ ] Close the game after the first launch. The bot has now written
+      `.minecraft/meteor-client/thm-bot.properties`.
+- [ ] Open that file with a text editor (right click > Open with > Notepad). Lines starting with `#` are
+      explanations and are ignored.
+- [ ] For the **first test**, change these lines so the bot does not run off on its own:
+
+      autostart=false
+      auto-next=false
+      send-goto=false
+      spawn-portals=false
+
+- [ ] Set the highway you will test on, for example `highway=NE` (`N S E W NE NW SE SW`).
+      For a dug highway also set `dug=true`. For a paved highway without obsidian set `obsidian=false`.
+- [ ] `login-password=`: leave it empty and the bot creates one and writes it back into this file. If your
+      account is already registered on the server, type your password after the `=` instead.
+- [ ] Save the file (Ctrl + S). Spaces around `=` are not needed.
+- [ ] Remember: after you update the bot to a newer version, delete this file once so new settings get added.
+
+## 3. First run (with a window)
+
+- [ ] Start the game and join the server.
+- [ ] **Login:** watch chat. When the server asks you to `/register` or `/login`, the bot should answer by
+      itself within a couple of seconds.
+  - [ ] Did it log in? If not, screenshot the server's exact login message (see guess **A** below).
+- [ ] Go to the start of the highway in the Nether yourself, with elytras and fireworks in your inventory.
+- [ ] Turn the bot on: press Right Shift, find **THM Highway Bot** under Movement, and click it (or type
+      `.toggle thm-highway-bot` in chat).
+- [ ] The bot should print a line like `NE: direction (1,-1) ...` and then a position line
+      `at x=... y=... z=... | progress ..., ... off the axis`.
+- [ ] It should take off and print `airborne - VolytraFly Autohighway armed`.
+- [ ] While flying, it prints `heading=... want=...` lines now and then. `heading` and `want` should be the
+      same direction.
+- [ ] Watch for `saved 3x3 chunks -> ...` lines when it passes a broken bit of highway. The files go to
+      `.minecraft/meteor-client/thm-bot/chunks/`.
+- [ ] Every 5 seconds it should throw away items that are not in `keep-items` (you will see `tossing ...`).
+- [ ] To stop the bot at any time, click it again in the Meteor menu or type `.toggle thm-highway-bot`.
+
+When that all works, turn `send-goto`, `spawn-portals`, `auto-next` and `autostart` back to `true` one at a
+time and test again after each one.
+
+---
+
+## 4. The guesses to check
+
+These were written without seeing the real game. Please check each one and note what you find.
+
+### A. Chat wording (login, tpa, kitbot replies)
+
+The bot recognises messages by their words, and the exact words on 6b6t are unknown.
+
+- [ ] **Login messages.** Screenshot the server's messages asking you to `/register` or `/login`, and the
+      message after a successful login. The bot looks for text containing `/register`, `/login`,
+      "successfully logged in", "successfully registered", "login successful" and similar.
+- [ ] **Teleport (tpa) requests.** When kitbot1 or LegionKits sends you a teleport request, the bot should
+      print `tp request from kitbot1 -> /tpy` and accept it.
+  - If instead you see `unmatched teleport line (add a pattern if it was a request): ...`, copy that whole
+    line. It goes into `HighwayBot.TPA_PATTERNS` in the code.
+- [ ] **`$goto` and `$update`.** Write down what kitbot1 replies when it gets `/w kitbot1 $goto NE` and
+      `/w kitbot1 $update NE`. After an update the bot should print `update ok`.
+- [ ] **Elytra kits.** Write down LegionKits' reply to `/w LegionKits ?kit elytra 3`.
+
+### B. VolytraFly setting names
+
+The bot changes VolytraFly's settings by their internal names. If a name is wrong, that setting is
+**silently skipped**, so you have to check them yourself.
+
+- [ ] Open Meteor's menu (Right Shift), click **VolytraFly** with the right mouse button to see its settings.
+      Check that these exist (in the menu, `elytra-replace` is shown as "Elytra Replace", and so on):
+
+      autohighway, highway-direction, elytra-replace, replace-durability,
+      chest-swap, auto-take-off, no-crash, auto-pilot
+
+- [ ] A quicker check in chat: type `.volytra-fly autohighway` (and the same for each name above). Meteor
+      prints the current value if the setting exists, and an error if it does not.
+- [ ] Check that **Highway Direction** has an option called **AwayFromCentre**, and **Chest Swap** has
+      **Always**.
+- [ ] Write down any name that is missing or spelled differently.
+
+### C. East / West
+
+The THM guide disagrees with itself about which way East is. The bot uses normal Minecraft directions by
+default (East = X going up).
+
+- [ ] Stand on the **E** highway and press **F3**. Look along the highway, away from spawn. The F3 screen
+      shows `Facing: ...` and whether you look towards positive or negative X.
+  - Towards **positive X**: keep `flip-east-west=false`.
+  - Towards **negative X**: set `flip-east-west=true`.
+- [ ] Do the same on the **NE** highway and write down what F3 says (it should say +X and -Z).
+
+### D. Floor heights
+
+The bot thinks the paved highway floor is at **Y 120** and a dug highway floor at **Y 119**.
+
+- [ ] Stand on a paved highway, press **F3** and read the middle number of `XYZ`. You stand one block above
+      the floor, so if it says 121 the floor is 120. Write the floor number down.
+  - If it is different, change `pave-floor-y=` in the settings file.
+- [ ] Do the same on a dug highway and fix `dug-floor-y=` if needed.
+
+### E. THM API "complete" numbers
+
+- [ ] With `highway=auto` the bot prints `pick: ...` lines with the numbers it got from the THM API. Compare
+      them with what THM says is finished. If a finished highway is not counted as complete (or the other
+      way round), note it so `complete-fraction` and `full-length-*` can be tuned.
+
+### F. Spawn portals
+
+- [ ] With `spawn-portals=true`, after login the bot should walk into the lobby nether portal, twice.
+      Write down what happens: does it find the portal, does it walk through, does it get stuck?
+
+### G. Headless (last)
+
+- [ ] Only after everything above works: try `scripts/run-headless.sh`, and `MODE=xvfb scripts/run-headless.sh`
+      if the first one crashes.
+
+---
+
+## What to send back
+
+For each problem: which step, what you expected, what happened, and a screenshot or the matching lines
+from `.minecraft/logs/latest.log`.
