@@ -19,8 +19,10 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
  * of loaded ABSENT columns right after the last OK one.
  *
  * Pave layout (floorY = build level): 3 blocks of obsidian in the middle (paving blocks on a plain
- * pave), railings 1 up and 1 out from those 3 (lateral +-2, y+1), 3 blocks of clear air above.
- * Dug layout: floor at floorY (5 wide), railings at y+1 on the edges, 4 clear above the middle.
+ * pave), railings 1 up and 1 out from those 3 (lateral +-2, y+1), 3 blocks of clear air above the
+ * middle and 2 above each railing.
+ * Dug layout: floor at floorY (5 wide), railings at y+1 on the edges, 4 clear above the middle and
+ * 3 above each railing.
  * Diagonals only get the centre column + lava checks (a diagonal staircase has a different cross-section).
  */
 public final class HighwayScanner {
@@ -183,6 +185,10 @@ public final class HighwayScanner {
                     int x = cx + nx * l, z = cz + nz * l;
                     BlockState rail = at(x, fy + 1, z);
                     if (rail != null && !solid(rail)) problems.add(new Problem("railing", id(rail), x, fy + 1, z));
+                    for (int dy = 2; dy <= 3; dy++) {
+                        BlockState s = at(x, fy + dy, z);
+                        if (s != null && !s.isAir() && !s.is(Blocks.LAVA)) problems.add(new Problem("stray", id(s), x, fy + dy, z));
+                    }
                 }
             }
         }
