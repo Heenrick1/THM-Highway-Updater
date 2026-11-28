@@ -132,6 +132,8 @@ public class HighwayBot extends Module {
         visited.clear();
         pickFuture = null;
 
+        if (!startupChecks()) return;
+
         if (Cfg.isAuto()) {
             log("highway=auto: asking the THM API for an incomplete highway with no workers");
             startPick();
@@ -149,6 +151,31 @@ public class HighwayBot extends Module {
             return;
         }
         beginHighway(h, doGoto);
+    }
+
+    /**
+     * Checks everything the bot needs (VolytraFly, settings file, elytras...) and prints the result in chat.
+     * @return false when something required is missing: the bot does not start.
+     */
+    private boolean startupChecks() {
+        Requirements.Result r;
+        try {
+            r = Requirements.check();
+        } catch (RuntimeException | LinkageError e) {
+            warning("startup checks could not run (" + e + ") - starting anyway");
+            return true;
+        }
+        for (String w : r.warnings()) warning("check: " + w);
+        if (r.ok()) {
+            log("startup checks passed" + (r.warnings().isEmpty() ? "" : " (" + r.warnings().size() + " warning(s) above)"));
+            return true;
+        }
+        for (String e : r.errors()) error("MISSING: " + e);
+        error("Not starting: fix the " + r.errors().size() + " problem(s) above in " + Cfg.file().getFileName()
+            + " / your mods folder, then turn the bot on again.");
+        if (Cfg.autostart) finishRun("startup checks failed"); // headless: do not sit there doing nothing
+        else toggle();
+        return false;
     }
 
     /** Resets everything that belongs to one highway run and starts it (with $goto first, or from here). */

@@ -75,6 +75,13 @@ public final class Cfg {
 
     private static Properties p = new Properties();
 
+    /** Problems found while reading the file (bad numbers, typos...). Filled by load(), shown by Requirements. */
+    public static final List<String> problems = new ArrayList<>();
+    /** Keys in the user's file that the bot does not know (usually a typo). */
+    public static final List<String> unknownKeys = new ArrayList<>();
+    /** Settings the user's file did not have, so the default was used (file is from an older version). */
+    public static final List<String> missingKeys = new ArrayList<>();
+
     private static final String DEFAULTS = """
         # THM Highway Bot - read when the module starts. Lines starting with # are comments.
 
@@ -198,6 +205,9 @@ public final class Cfg {
     }
 
     public static void load() {
+        problems.clear();
+        unknownKeys.clear();
+        missingKeys.clear();
         Path f = file();
         try {
             if (!Files.exists(f)) {
@@ -206,12 +216,14 @@ public final class Cfg {
             }
             p = new Properties();
             try (InputStream in = Files.newInputStream(f)) { p.load(in); }
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
             p = new Properties();
+            problems.add("could not read " + f + " (" + e.getMessage() + ") - using the default settings");
         }
         Properties d = new Properties();
         try { d.load(new java.io.StringReader(DEFAULTS)); } catch (IOException ignored) {}
-        for (String k : d.stringPropertyNames()) if (!p.containsKey(k)) p.setProperty(k, d.getProperty(k));
+        for (String k : p.stringPropertyNames()) if (!d.containsKey(k)) unknownKeys.add(k);
+        for (String k : d.stringPropertyNames()) if (!p.containsKey(k)) { missingKeys.add(k); p.setProperty(k, d.getProperty(k)); }
 
         autostart = bool("autostart");
         autoLogin = bool("auto-login");
@@ -265,6 +277,8 @@ public final class Cfg {
         mineEnderChestAfter = bool("mine-ender-chest-after");
 
         engineHighwayMode = !str("engine").equalsIgnoreCase("autopilot-steer");
+        if (!str("engine").equalsIgnoreCase("autopilot-steer") && !str("engine").equalsIgnoreCase("highway-mode"))
+            problems.add("engine=" + str("engine") + " should be highway-mode or autopilot-steer");
         requireNether = bool("require-nether");
         maxHeadingError = dbl("max-heading-error-degrees");
         headingBadLimit = integer("heading-bad-limit");
@@ -320,12 +334,23 @@ public final class Cfg {
 
     private static String str(String k) { return p.getProperty(k, "").trim(); }
     private static String optional(String k) { String v = str(k); return v.isEmpty() ? null : v; }
-    private static boolean bool(String k) { return Boolean.parseBoolean(str(k)); }
+    private static boolean bool(String k) {
+        String v = str(k);
+        if (!v.equalsIgnoreCase("true") && !v.equalsIgnoreCase("false"))
+            problems.add(k + "=" + v + " should be true or false (using false)");
+        return Boolean.parseBoolean(v);
+    }
     private static int integer(String k) {
-        try { return Integer.parseInt(str(k)); } catch (NumberFormatException e) { return 0; }
+        try { return Integer.parseInt(str(k)); } catch (NumberFormatException e) {
+            problems.add(k + "=" + str(k) + " is not a whole number (using 0)");
+            return 0;
+        }
     }
     private static double dbl(String k) {
-        try { return Double.parseDouble(str(k)); } catch (NumberFormatException e) { return 0; }
+        try { return Double.parseDouble(str(k)); } catch (NumberFormatException e) {
+            problems.add(k + "=" + str(k) + " is not a number (using 0)");
+            return 0;
+        }
     }
     private static List<String> list(String k) {
         List<String> out = new ArrayList<>();
