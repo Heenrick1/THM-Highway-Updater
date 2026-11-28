@@ -18,9 +18,19 @@ public final class Cfg {
     // run control
     public static boolean autostart;
     public static String loginPassword = "";
+    public static boolean autoLogin;
+    public static String registerCommand = "/register %s %s";
+    public static String loginCommand = "/login %s";
+    public static int authReplyDelayTicks, authMaxTries;
     public static int joinWaitTicks;
     public static boolean quitGameOnFinish;
     public static boolean disconnectOnFinish;
+
+    // spawn lobby portals
+    public static boolean portalsEnabled;
+    public static int portalCount, portalStartDelayTicks, portalBetweenDelayTicks, portalSearchRadius,
+        portalTimeoutTicks, portalRetries;
+    public static double portalTeleportDistance;
 
     // module-setting overrides (null = use the module's GUI setting)
     public static String highway, dug, obsidian, flipEastWest, sendGoto, kitbot;
@@ -71,13 +81,35 @@ public final class Cfg {
         # ── run control ──
         # Turn the bot on by itself a few seconds after joining a server (needed for headless use).
         autostart=true
-        # Sent as "/login <password>" after joining. Leave empty if not needed.
+        # Cracked (offline-mode) login. The bot reads the server's chat: when it is asked to /register it
+        # registers, when asked to /login it logs in. Leave the password empty and the bot makes a random one
+        # and saves it here (keep it: the server remembers it for this username).
+        auto-login=true
         login-password=
+        register-command=/register %s %s
+        login-command=/login %s
+        auth-reply-delay-ticks=20
+        auth-max-tries=3
         # Ticks to wait after joining before logging in / starting (20 ticks = 1 s).
         join-wait-ticks=200
         # When finished or on a fatal error: disconnect, and close the game completely.
         disconnect-on-finish=true
         quit-game-on-finish=true
+
+        # ── spawn lobby portals ──
+        # After logging in, walk through the nether portals of the spawn lobbies (uses Baritone through Meteor's
+        # path manager; if no Baritone jar is installed the bot just walks straight at the portal).
+        spawn-portals=true
+        portal-count=2
+        # Waits (seconds) before the first portal and between portals.
+        portal-start-delay-seconds=8
+        portal-between-delay-seconds=6
+        portal-search-radius=48
+        # Give up on a portal after this long standing there, and skip after this many tries.
+        portal-timeout-seconds=30
+        portal-retries=2
+        # A jump in position bigger than this (blocks) in one tick counts as "teleported".
+        portal-teleport-distance=20
 
         # ── which highway ── (leave a key out to use the module's GUI setting)
         # N S E W NE NW SE SW, or "auto" = ask the THM API for an incomplete highway with no workers on it
@@ -182,10 +214,25 @@ public final class Cfg {
         for (String k : d.stringPropertyNames()) if (!p.containsKey(k)) p.setProperty(k, d.getProperty(k));
 
         autostart = bool("autostart");
+        autoLogin = bool("auto-login");
         loginPassword = str("login-password");
+        registerCommand = str("register-command");
+        loginCommand = str("login-command");
+        authReplyDelayTicks = integer("auth-reply-delay-ticks");
+        authMaxTries = Math.max(1, integer("auth-max-tries"));
+        if (autoLogin && loginPassword.isEmpty()) loginPassword = generatePassword();
         joinWaitTicks = integer("join-wait-ticks");
         disconnectOnFinish = bool("disconnect-on-finish");
         quitGameOnFinish = bool("quit-game-on-finish");
+
+        portalsEnabled = bool("spawn-portals");
+        portalCount = integer("portal-count");
+        portalStartDelayTicks = integer("portal-start-delay-seconds") * 20;
+        portalBetweenDelayTicks = integer("portal-between-delay-seconds") * 20;
+        portalSearchRadius = Math.max(4, integer("portal-search-radius"));
+        portalTimeoutTicks = integer("portal-timeout-seconds") * 20;
+        portalRetries = Math.max(1, integer("portal-retries"));
+        portalTeleportDistance = dbl("portal-teleport-distance");
 
         highway = optional("highway");
         dug = optional("dug");
@@ -248,6 +295,23 @@ public final class Cfg {
         fullLengthCardinal = (long) dbl("full-length-cardinal");
         fullLengthDiagonal = (long) dbl("full-length-diagonal");
         apiRetries = Math.max(1, integer("api-retries"));
+    }
+
+    /** Random password, written into the properties file so the same one is used next time. */
+    private static String generatePassword() {
+        String chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        java.security.SecureRandom r = new java.security.SecureRandom();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 14; i++) sb.append(chars.charAt(r.nextInt(chars.length())));
+        String pw = sb.toString();
+        try {
+            Path f = file();
+            String text = Files.readString(f);
+            if (java.util.regex.Pattern.compile("(?m)^login-password=").matcher(text).find()) text = text.replaceFirst("(?m)^login-password=.*$", "login-password=" + pw);
+            else text += "\nlogin-password=" + pw + "\n";
+            Files.writeString(f, text);
+        } catch (IOException ignored) {}
+        return pw;
     }
 
     public static boolean isAuto() {
