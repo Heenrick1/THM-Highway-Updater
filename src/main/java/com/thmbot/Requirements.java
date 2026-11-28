@@ -103,7 +103,6 @@ public final class Requirements {
             if (!items.contains(k.toLowerCase(Locale.ROOT).replace("minecraft:", "")))
                 warn.add("keep-items has \"" + k + "\", which is not an item name (example: firework_rocket)");
         if (!Cfg.keepItems.contains("elytra")) err.add("keep-items must contain elytra, or the bot throws its spare elytras away");
-        if (!Cfg.keepItems.contains("firework_rocket")) warn.add("keep-items has no firework_rocket - fireworks will be thrown away");
     }
 
     private static void optionalBool(List<String> err, String key, String value) {
@@ -147,13 +146,12 @@ public final class Requirements {
             + (needed ? " - the bot needs it to pick the flight direction" : " - it will be skipped"));
     }
 
-    // ── elytras and fireworks ───────────────────────────────────────────────
+    // ── elytras ───────────────────────────────────────────────────────────
     private static void checkElytras(List<String> err, List<String> warn) {
-        int elytras = 0, fireworks = 0;
+        int elytras = 0;
         for (int i = 0; i < 36; i++) {
             ItemStack s = mc.player.getInventory().getItem(i);
             if (s.getItem() == Items.ELYTRA && HighwayBot.elytraLeft(s) > Cfg.elytraSwapAt) elytras++;
-            if (s.getItem() == Items.FIREWORK_ROCKET) fireworks += s.getCount();
         }
         ItemStack worn = mc.player.getItemBySlot(EquipmentSlot.CHEST);
         if (worn.getItem() == Items.ELYTRA && HighwayBot.elytraLeft(worn) > Cfg.elytraSwapAt) elytras++;
@@ -164,7 +162,6 @@ public final class Requirements {
         } else if (elytras < Cfg.elytraWantAtStart) {
             warn.add("only " + elytras + " usable elytra (elytra-want-at-start=" + Cfg.elytraWantAtStart + ") - the bot will try to get more first");
         }
-        if (fireworks == 0) warn.add("no firework rockets in your inventory - VolytraFly may not be able to take off or keep flying");
     }
 
     // ── other mods ──────────────────────────────────────────────────────────

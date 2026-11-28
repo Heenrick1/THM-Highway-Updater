@@ -103,7 +103,7 @@ settings get added to it.
 
 ## Use it
 
-1. Join the server with elytras and firework rockets in your inventory.
+1. Join the server with elytras in your inventory. You do not need fireworks: VolytraFly flies without them.
 2. Go to the start of the highway you want in the Nether (or let the bot do it with `$goto`).
 3. Turn the bot on. Either:
    - press **Right Shift** to open Meteor's menu, look under **Movement** and click **THM Highway Bot**, or
@@ -151,7 +151,7 @@ The bot writes to your chat (only you can see it). These are the ones to know:
 | You see | It means |
 | --- | --- |
 | `startup checks passed` | Everything it needs is there. It's about to start. |
-| `check: ...` | A warning. The bot still runs, but have a look (e.g. "no firework rockets in your inventory"). |
+| `check: ...` | A warning. The bot still runs, but have a look (e.g. "Baritone is not installed"). |
 | `MISSING: ...` then `Not starting: ...` | Something important is missing. Fix what it says and turn the bot on again. |
 | `airborne - VolytraFly Autohighway armed` | It has taken off and is flying the highway. |
 | `update ok` | kitbot1 got your progress update. |
