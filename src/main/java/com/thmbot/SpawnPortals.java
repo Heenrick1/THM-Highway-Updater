@@ -24,7 +24,6 @@ public final class SpawnPortals {
     private enum S { WAIT, SEARCH, WALK, DONE }
 
     private static int through;            // portals completed (survives joins)
-    private static long lastThroughMs;
 
     private S state = S.WAIT;
     private int timer, walkTicks, retries, searchTries;
@@ -34,8 +33,12 @@ public final class SpawnPortals {
 
     /** Called on every join. newConnection = a fresh login (first join or a reconnect), not a proxy server switch. */
     public void onJoin(boolean newConnection) {
-        if (newConnection || System.currentTimeMillis() - lastThroughMs > 120_000L) through = 0;
-        else if (state == S.WALK) { through++; lastThroughMs = System.currentTimeMillis(); }
+        // Real disconnect/kick + rejoin = a new network connection: back in the first lobby, start over.
+        // Same connection = the proxy moved us to another server (that is what a lobby portal does): keep the
+        // progress, and a join while walking into a portal means that portal worked.
+        // (No time limit here: before, a first portal walk counted as "too long ago" and was not counted.)
+        if (newConnection) through = 0;
+        else if (state == S.WALK) through++;
         stopWalking();
         retries = 0;
         state = through >= Cfg.portalCount ? S.DONE : S.WAIT;
@@ -107,7 +110,6 @@ public final class SpawnPortals {
     private void teleported() {
         stopWalking();
         through++;
-        lastThroughMs = System.currentTimeMillis();
         retries = 0;
         lastPos = null;
         MeteorClient.LOG.info("[thm] through portal {}/{}", through, Cfg.portalCount);

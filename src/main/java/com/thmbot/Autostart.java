@@ -51,6 +51,10 @@ public final class Autostart {
         Cfg.load();
         Object connection = mc.getConnection() != null ? mc.getConnection().getConnection() : null;
         boolean newConnection = !joinedBefore || connection == null || connection != lastConnection;
+        // a real disconnect or kick always ends the network connection, and the rejoin makes a new one; the proxy
+        // switching us to another server (lobby portals) keeps the same connection
+        ThmBotAddon.LOG.info("[thm] joined: {}", newConnection ? "new connection (fresh login or reconnect) - lobby walk from portal 1"
+            : "same connection (server switch) - keeping portal progress");
         if (!joinedBefore) {
             armed = Cfg.autostart;
         } else if (connection != null && connection == lastConnection) {
