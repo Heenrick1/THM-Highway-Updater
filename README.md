@@ -14,6 +14,8 @@ one the same way. If you get kicked or the server restarts, it turns itself back
 
 It does **not** dig or pave highways. It only flies them and keeps track.
 
+**Quick links:** [Install it](#install-it-step-by-step) · [Setting your password](#setting-your-password) · [What the chat messages mean](#what-the-chat-messages-mean)
+
 ---
 
 ## What the bot does for you
@@ -71,6 +73,34 @@ It does **not** dig or pave highways. It only flies them and keeps track.
 
 ---
 
+## Setting your password
+
+The bot logs in for you on cracked (non-premium) accounts. It reads your password from its settings file
+and types `/login` (or `/register`) when the server asks.
+
+1. Start Minecraft once with the bot installed, then close it. This creates the settings file.
+2. Press `Win + R`, type `%appdata%\.minecraft\meteor-client` and press Enter.
+3. Right click `thm-bot.properties` > **Open with** > **Notepad**.
+4. Find the line `login-password=` (near the top, under "run control").
+5. Type your password straight after the `=`, with no spaces:
+
+   ```
+   login-password=MyPass123
+   ```
+
+6. Make sure the line `auto-login=true` is there as well.
+7. Save with **Ctrl + S**, close Notepad and start Minecraft again.
+
+**New account?** Leave `login-password=` empty. The bot makes a password, registers with it, and writes
+it into that line so you can look it up later.
+
+Don't put a backslash `\` in the password, because the file treats it as a special character.
+
+> **Never share `thm-bot.properties` with anyone.** Your password is in it. If you need help, send
+> `.minecraft/logs/latest.log` instead.
+
+---
+
 ## Set it up
 
 The first time you start the game, the bot makes a settings file for you:
@@ -89,7 +119,7 @@ The ones you'll most likely change:
 | `ask-api-at-start=true` | When the bot starts, it asks THM's website which highway to do (the first unfinished one nobody is working on). Set `false` to always fly the `highway=` one yourself. |
 | `highway=NE` | Your own highway: `N S E W NE NW SE SW`. With `ask-api-at-start=true` this is only a **backup**, flown if THM's website can't be reached. `auto` = always ask the website, no backup. |
 | `dug=false` | Set to `true` for a dug highway instead of a paved one. |
-| `login-password=` | Your server password. Leave it empty and the bot makes one and writes it here. Keep it safe! |
+| `login-password=` | Your server password. See [Setting your password](#setting-your-password). |
 | `autostart=true` | The bot switches on by itself about 15 seconds after you join. Set `false` to start it yourself. |
 | `autostart-on-reconnect=true` | If you get disconnected while the bot is running, it switches itself back on after you rejoin. Set `false` to turn this off. (See "Reconnecting" below.) |
 | `fps-limit=60` | How fast the game runs (frames per second) while the bot is on. Set it **lower** (for example `30`) so your computer works less, or `0` to keep your own Max Framerate. Allowed: 10 to 260. Below 30 the flying may get less smooth. |
