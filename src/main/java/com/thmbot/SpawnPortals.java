@@ -1,7 +1,6 @@
 package com.thmbot;
 
 import meteordevelopment.meteorclient.MeteorClient;
-import meteordevelopment.meteorclient.pathing.PathManagers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -9,17 +8,17 @@ import net.minecraft.world.phys.Vec3;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 /**
- * Walks through the nether portals of the spawn lobbies (default 2), one after the other, using Meteor's
- * path manager (Baritone if its jar is installed). Tick-driven: call tick() every game tick until finished().
+ * Walks through the nether portals of the spawn lobbies (default 2), one after the other, without Baritone:
+ * it turns the camera to face the nearest portal and holds W (jumping over small bumps). Tick-driven: call tick() every game tick until finished().
  *
  * Per portal: wait -> find the portal (the position typed in portal-positions, else the nearest nether_portal
- * block) -> Baritone walks close to it -> the last few blocks are walked by hand right into the middle of the
- * bottom portal block (Baritone's "go to block" goal stops NEXT to the block, which left us standing short of
- * the portal) -> a sudden jump in position (or a new join) means we were teleported -> next portal. A portal that does nothing for portal-timeout-seconds is
+ * block) -> face it and walk straight into the middle of its bottom block, then stand still -> a sudden jump in position (or a new join) means we were teleported -> next portal. A portal that does nothing for portal-timeout-seconds is
  * skipped after portal-retries tries so the bot never gets stuck in the lobby.
  *
- * Progress is kept across joins (lobbies may be separate worlds); it resets when the last portal was
- * more than 2 minutes ago, so a reconnect later starts the lobby walk again.
+ * Progress is kept across joins on the SAME connection (the portals move us between servers behind the proxy).
+ * A new connection (a reconnect after a disconnect) always starts the whole lobby walk again from portal 1,
+ * because on 6b6t every reconnect lands you back in the first lobby. The server's "enter the server through
+ * the portal" line also restarts the walk if we thought we were already done.
  */
 public final class SpawnPortals {
     private enum S { WAIT, SEARCH, WALK, DONE }
@@ -31,18 +30,34 @@ public final class SpawnPortals {
     private int timer, walkTicks, retries, searchTries;
     private BlockPos target;
     private Vec3 lastPos;
-    private boolean manualWalk;   // walking by hand: no Baritone, or the last few blocks into the portal
-    private boolean finalApproach; // close to the portal: Baritone is stopped, we walk in by hand
+    private boolean walking;
 
-    /** Called on every join. */
-    public void onJoin() {
-        if (System.currentTimeMillis() - lastThroughMs > 120_000L) through = 0;
-        if (state == S.WALK) { through++; lastThroughMs = System.currentTimeMillis(); }
+    /** Called on every join. newConnection = a fresh login (first join or a reconnect), not a proxy server switch. */
+    public void onJoin(boolean newConnection) {
+        if (newConnection || System.currentTimeMillis() - lastThroughMs > 120_000L) through = 0;
+        else if (state == S.WALK) { through++; lastThroughMs = System.currentTimeMillis(); }
         stopWalking();
         retries = 0;
         state = through >= Cfg.portalCount ? S.DONE : S.WAIT;
         timer = through == 0 ? Cfg.portalStartDelayTicks : Cfg.portalBetweenDelayTicks;
         lastPos = null;
+    }
+
+    /**
+     * The server says we are in the lobby (e.g. "Please enter the server through the portal"). If we thought the
+     * portals were done, start the lobby walk again from portal 1. Returns true if it restarted.
+     */
+    public boolean backInLobby() {
+        if (!Cfg.portalsEnabled || state != S.DONE) return false; // mid-walk: already handling the lobby
+        stopWalking();
+        through = 0;
+        retries = 0;
+        searchTries = 0;
+        lastPos = null;
+        state = Cfg.portalCount > 0 ? S.WAIT : S.DONE;
+        timer = Cfg.portalStartDelayTicks;
+        MeteorClient.LOG.info("[thm] server says we are in the lobby: walking through the portals again");
+        return state != S.DONE;
     }
 
     public boolean finished() {
@@ -67,7 +82,6 @@ public final class SpawnPortals {
                 }
                 searchTries = 0;
                 walkTicks = 0;
-                finalApproach = false;
                 MeteorClient.LOG.info("[thm] portal {}/{}: going to {}", through + 1, Cfg.portalCount, target);
                 startWalking();
                 state = S.WALK;
@@ -78,19 +92,7 @@ public final class SpawnPortals {
                     teleported();
                     return;
                 }
-                if (!finalApproach && horizontalDistance() <= Cfg.portalWalkInDistance) {
-                    // Baritone would stop beside the portal: take over and walk into its middle
-                    try { PathManagers.get().stop(); } catch (Throwable ignored) {}
-                    finalApproach = true;
-                    manualWalk = true;
-                    MeteorClient.LOG.info("[thm] close to portal {}/{}, walking in", through + 1, Cfg.portalCount);
-                }
-                if (!finalApproach && walkTicks % 40 == 0) startWalking(); // keep the path alive / re-aim
-                if (finalApproach && horizontalDistance() > Cfg.portalWalkInDistance + 3) {
-                    finalApproach = false;                          // got pushed away: let Baritone path again
-                    startWalking();
-                }
-                if (manualWalk) aimAndWalk();
+                if (walking) aimAndWalk();
                 if (walkTicks > Cfg.portalTimeoutTicks) {
                     stopWalking();
                     if (++retries >= Cfg.portalRetries) giveUp("portal at " + target + " did nothing");
@@ -156,17 +158,9 @@ public final class SpawnPortals {
         return best;
     }
 
+    /** No Baritone: look at the portal and hold W (aimAndWalk, every tick). */
     private void startWalking() {
-        if (target == null) return;
-        var pm = PathManagers.get();
-        // NopPathManager's name tells us there is no Baritone / Voyager: walk by hand instead
-        manualWalk = pm.getName() == null || pm.getName().toLowerCase().contains("nop");
-        if (!manualWalk) pm.moveTo(target, false);
-    }
-
-    private double horizontalDistance() {
-        double dx = target.getX() + 0.5 - mc.player.getX(), dz = target.getZ() + 0.5 - mc.player.getZ();
-        return Math.sqrt(dx * dx + dz * dz);
+        walking = target != null;
     }
 
     private void aimAndWalk() {
@@ -174,15 +168,15 @@ public final class SpawnPortals {
         double dx = target.getX() + 0.5 - mc.player.getX(), dz = target.getZ() + 0.5 - mc.player.getZ();
         // in the middle of the portal: stand still and let it teleport us (walking on would carry us out the back)
         if (dx * dx + dz * dz < 0.3 * 0.3) { mc.options.keyUp.setDown(false); return; }
+        double dy = target.getY() + 0.5 - mc.player.getEyeY();
         mc.player.setYRot((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
+        mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
         mc.options.keyUp.setDown(true);
         if (mc.player.horizontalCollision && mc.player.onGround()) mc.player.jumpFromGround();
     }
 
     private void stopWalking() {
-        try { PathManagers.get().stop(); } catch (Throwable ignored) {}
         if (mc.options != null) mc.options.keyUp.setDown(false);
-        manualWalk = false;
-        finalApproach = false;
+        walking = false;
     }
 }

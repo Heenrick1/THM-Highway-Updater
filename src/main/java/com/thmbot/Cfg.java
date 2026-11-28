@@ -33,7 +33,7 @@ public final class Cfg {
     public static boolean portalsEnabled;
     public static int portalCount, portalStartDelayTicks, portalBetweenDelayTicks, portalSearchRadius,
         portalTimeoutTicks, portalRetries;
-    public static double portalTeleportDistance, portalWalkInDistance;
+    public static double portalTeleportDistance;
     /** Portal positions typed by the user (portal 1, portal 2, ...). Empty = find the nearest portal. */
     public static List<int[]> portalPositions = new ArrayList<>();
 
@@ -131,8 +131,8 @@ public final class Cfg {
         fps-limit=60
 
         # ── spawn lobby portals ──
-        # After logging in, walk through the nether portals of the spawn lobbies (uses Baritone through Meteor's
-        # path manager; if no Baritone jar is installed the bot just walks straight at the portal).
+        # After logging in, walk through the nether portals of the spawn lobbies (no Baritone: it faces
+        # the nearest portal and walks straight into it, once per portal).
         spawn-portals=true
         portal-count=2
         # Waits (seconds) before the first portal and between portals.
@@ -147,9 +147,6 @@ public final class Cfg {
         # Optional: where the portals are, as  x y z  (F3 screen), one per portal, separated by ;
         # e.g.  portal-positions=12 64 -30; 5 70 18   Leave empty to walk to the nearest portal.
         portal-positions=
-        # When Baritone gets this close (blocks) to the portal, the bot stops Baritone and walks the last bit
-        # itself, right into the middle of the portal (Baritone alone stops next to it).
-        portal-walk-in-distance=3
 
         # ── which highway ──
         # When the bot starts, ask the THM API which highway to do: the first unfinished one that nobody is
@@ -301,7 +298,6 @@ public final class Cfg {
         portalTimeoutTicks = integer("portal-timeout-seconds") * 20;
         portalRetries = Math.max(1, integer("portal-retries"));
         portalTeleportDistance = dbl("portal-teleport-distance");
-        portalWalkInDistance = Math.max(1.5, dbl("portal-walk-in-distance"));
         portalPositions = new ArrayList<>();
         for (String part : str("portal-positions").split(";")) {
             String t = part.trim().replace(",", " ");

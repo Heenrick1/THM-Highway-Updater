@@ -50,6 +50,7 @@ public final class Autostart {
     private void onJoin(GameJoinedEvent event) {
         Cfg.load();
         Object connection = mc.getConnection() != null ? mc.getConnection().getConnection() : null;
+        boolean newConnection = !joinedBefore || connection == null || connection != lastConnection;
         if (!joinedBefore) {
             armed = Cfg.autostart;
         } else if (connection != null && connection == lastConnection) {
@@ -67,7 +68,7 @@ public final class Autostart {
         replyAt = -1;
         tries = 0;
         pendingCmd = null;
-        portals.onJoin();
+        portals.onJoin(newConnection);
     }
 
     @EventHandler
@@ -83,8 +84,23 @@ public final class Autostart {
 
     @EventHandler
     private void onMessage(ReceiveMessageEvent event) {
-        if (!Cfg.autoLogin || authed || Cfg.loginPassword.isEmpty()) return;
         String t = event.getMessage().getString().toLowerCase(Locale.ROOT);
+
+        // the lobby's "Please enter the server through the portal": we are in the lobby, so the portal walk
+        // must be done (again) before the bot can fly, even if we thought it was done already
+        // (player chat starts with "<name>", so a player typing the same words does not trigger it)
+        if (t.contains("enter the server through the portal") && !t.trim().startsWith("<") && (armed || botRunning())) {
+            if (portals.backInLobby()) {
+                HighwayBot bot = Modules.get().get(HighwayBot.class);
+                if (bot != null && bot.isActive()) {
+                    bot.toggle();
+                    ChatUtils.info("[THM Bot] back in the spawn lobby - walking through the portals again, then starting");
+                }
+                armed = true;
+            }
+        }
+
+        if (!Cfg.autoLogin || authed || Cfg.loginPassword.isEmpty()) return;
 
         // success lines from the usual auth plugins
         if (t.contains("successfully logged in") || t.contains("successfully registered")
@@ -109,6 +125,11 @@ public final class Autostart {
 
         pendingCmd = cmd;
         replyAt = ticks + Cfg.authReplyDelayTicks;
+    }
+
+    private static boolean botRunning() {
+        HighwayBot bot = Modules.get().get(HighwayBot.class);
+        return bot != null && bot.isActive();
     }
 
     @EventHandler
