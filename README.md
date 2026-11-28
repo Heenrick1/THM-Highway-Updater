@@ -78,6 +78,17 @@ It does **not** dig or pave highways. It only flies them and keeps track.
 The bot logs in for you on cracked (non-premium) accounts. It reads your password from its settings file
 and types `/login` (or `/register`) when the server asks.
 
+**The easy way (in the game):**
+
+1. Start Minecraft and press **Right Shift** to open Meteor's menu.
+2. Click the **THM Bot** tab at the top of the menu.
+3. Under **Server login**, click the **password** box and type your password. It shows as stars (`****`)
+   so nobody can read it on your screen.
+4. Make sure **auto-login** is ticked.
+5. Press **Escape** to close the menu. That saves it into the settings file for you.
+
+**Or by hand, in the settings file:**
+
 1. Start Minecraft once with the bot installed, then close it. This creates the settings file.
 2. Press `Win + R`, type `%appdata%\.minecraft\meteor-client` and press Enter.
 3. Right click `thm-bot.properties` > **Open with** > **Notepad**.
@@ -94,7 +105,8 @@ and types `/login` (or `/register`) when the server asks.
 **New account?** Leave `login-password=` empty. The bot makes a password, registers with it, and writes
 it into that line so you can look it up later.
 
-Don't put a backslash `\` in the password, because the file treats it as a special character.
+If you edit the file by hand, don't put a backslash `\` in the password, because the file treats it as a
+special character (typing it in the THM Bot tab is fine, the tab handles it).
 
 > **Never share `thm-bot.properties` with anyone.** Your password is in it. If you need help, send
 > `.minecraft/logs/latest.log` instead.
@@ -103,16 +115,38 @@ Don't put a backslash `\` in the password, because the file treats it as a speci
 
 ## Set it up
 
-The first time you start the game, the bot makes a settings file for you:
+### The easy way: the THM Bot tab (in the game)
+
+1. Start the game (you can stay in the main menu, or be on a server).
+2. Press **Right Shift** to open Meteor's menu.
+3. At the **top** of the menu there is a row of tabs: Modules, Config, GUI, ... Click **THM Bot**
+   (it sits next to the Baritone tab, if you have Baritone).
+4. Change what you want: tick boxes on or off, pick the highway, type names, drag the FPS slider.
+   **Hover your mouse over a setting** to see what it does.
+5. **Close the menu** (press Escape). That is when your changes are saved. You'll see
+   *"THM Bot: saved 2 setting(s)"* in chat if you are on a server.
+
+Changes are used **the next time the bot starts**. If the bot is already flying, switch it off and on again
+(or just leave it, and it uses them next run).
+
+The password box shows stars (`*****`) so nobody can read it over your shoulder or on stream. Leave it empty
+and the bot makes a password for you the first time it logs in.
+
+### The settings file (for everything else)
+
+The tab only has the everyday settings. All of them, including the rare ones, are in a file the bot makes the
+first time you start the game:
 
 ```
 .minecraft/meteor-client/thm-bot.properties
 ```
 
-Close the game, open that file with Notepad (right click > Open with > Notepad), change what you want and
-save it. Every setting has a short explanation above it (the lines starting with `#`).
+The tab and the file are the same settings: what you change in the tab is written into the file, and what you
+change in the file shows up in the tab next time you open it. To edit the file, close the game, open the file
+with Notepad (right click > Open with > Notepad), change what you want and save it. Every setting has a short
+explanation above it (the lines starting with `#`).
 
-The ones you'll most likely change:
+The ones you'll most likely change (most of them are also in the tab):
 
 | Setting | What it does |
 | --- | --- |
@@ -181,7 +215,7 @@ switch the bot off first if you don't want it to start again next time you join.
 While the bot is on it sets Minecraft's **Max Framerate** to `fps-limit` (60 unless you change it). When the
 bot stops, your own setting comes back.
 
-- **Want it lower?** Open the settings file, change `fps-limit=60` to e.g. `fps-limit=30`, save, and turn the
+- **Want it lower?** In the **THM Bot** tab drag **fps-limit** down (for example to 30), or open the settings file and change `fps-limit=60` to e.g. `fps-limit=30`, save, and turn the
   bot on again. 30 is a good "save my computer" value. Don't go below 20 unless you have to.
 - It also sets Minecraft's **Reduce FPS when** option to *Minimized* while it runs. The normal setting (*AFK*)
   slows the game down when nobody touches the keyboard, and a bot never touches it.
@@ -228,7 +262,7 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`. Send that file
   has a table of every check.
 - **It doesn't log in:** the server's login message might be worded differently than expected. Take a
   screenshot of it and report it.
-- **It flies the wrong way on East or West:** set `flip-east-west=true` in the settings file.
+- **It flies the wrong way on East or West:** turn on `flip-east-west` in the THM Bot tab (or set `flip-east-west=true` in the settings file).
 - **It doesn't accept a teleport:** look for a chat line starting with `unmatched teleport line` and report
   it.
 

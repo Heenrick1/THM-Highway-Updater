@@ -34,7 +34,7 @@ public final class Cfg {
         portalTimeoutTicks, portalRetries;
     public static double portalTeleportDistance;
 
-    // module-setting overrides (null = use the module's GUI setting)
+    // which highway (null = the line was left empty: use the built-in default)
     public static String highway, dug, obsidian, flipEastWest, sendGoto, kitbot;
 
     // chat / tpa
@@ -134,7 +134,7 @@ public final class Cfg {
         # A jump in position bigger than this (blocks) in one tick counts as "teleported".
         portal-teleport-distance=20
 
-        # ── which highway ── (leave a key out to use the module's GUI setting)
+        # ── which highway ──
         # When the bot starts, ask the THM API which highway to do: the first unfinished one that nobody is
         # working on (see auto-order below). The highway= line is then only a backup, used if the API cannot
         # be reached. false = always fly the highway= line below.
@@ -333,6 +333,62 @@ public final class Cfg {
         fullLengthCardinal = (long) dbl("full-length-cardinal");
         fullLengthDiagonal = (long) dbl("full-length-diagonal");
         apiRetries = Math.max(1, integer("api-retries"));
+    }
+
+    /**
+     * The file's values with the defaults filled in for anything it does not have, without changing the
+     * bot's current settings. Used by the in-game "THM Bot" tab. Creates the file if it is not there yet.
+     */
+    public static Properties readForEditing() {
+        Properties out = new Properties();
+        try { out.load(new java.io.StringReader(DEFAULTS)); } catch (IOException ignored) {}
+        Path f = file();
+        try {
+            if (!Files.exists(f)) {
+                Files.createDirectories(f.getParent());
+                Files.writeString(f, DEFAULTS);
+            }
+            Properties fromFile = new Properties();
+            try (InputStream in = Files.newInputStream(f)) { fromFile.load(in); }
+            for (String k : fromFile.stringPropertyNames()) out.setProperty(k, fromFile.getProperty(k).trim());
+        } catch (IOException | IllegalArgumentException e) {
+            ThmBotAddon.LOG.warn("THM Bot tab: could not read {} ({})", f, e.getMessage());
+        }
+        return out;
+    }
+
+    /**
+     * Writes these key=value pairs into the properties file. A line that is already there is changed in place
+     * (so the comments and the order stay as they are), a missing one is added at the end.
+     * @return null when it worked, otherwise what went wrong
+     */
+    public static String writeValues(Map<String, String> values) {
+        if (values.isEmpty()) return null;
+        Path f = file();
+        try {
+            if (!Files.exists(f)) {
+                Files.createDirectories(f.getParent());
+                Files.writeString(f, DEFAULTS);
+            }
+            String text = Files.readString(f);
+            StringBuilder added = new StringBuilder();
+            for (Map.Entry<String, String> e : values.entrySet()) {
+                // backslashes are special in .properties files, so they are written doubled
+                String line = e.getKey() + "=" + e.getValue().replace("\\", "\\\\");
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("(?m)^[ \\t]*" + java.util.regex.Pattern.quote(e.getKey()) + "[ \\t]*[=:].*$").matcher(text);
+                if (m.find()) text = text.substring(0, m.start()) + line + text.substring(m.end());
+                else added.append(line).append("\n");
+            }
+            if (!added.isEmpty()) {
+                if (!text.endsWith("\n")) text += "\n";
+                text += added;
+            }
+            Files.writeString(f, text);
+            return null;
+        } catch (IOException e) {
+            return e.getMessage();
+        }
     }
 
     /** Random password, written into the properties file so the same one is used next time. */
