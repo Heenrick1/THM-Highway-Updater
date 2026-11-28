@@ -100,6 +100,9 @@ public class HighwayBot extends Module {
     private final Set<String> visited = new HashSet<>();
     private CompletableFuture<ThmApi.Snapshot> pickFuture;
     private int pickTries, pickRetryAt;
+    /** The highway= from the settings, flown if the API cannot be reached for the very first pick. */
+    private Highway startFallback;
+    private boolean startFallbackGoto;
 
     // landing / end
     private LandReason landReason;
@@ -131,23 +134,31 @@ public class HighwayBot extends Module {
         tpaGot = false;
         visited.clear();
         pickFuture = null;
+        startFallback = null;
 
         if (!startupChecks()) return;
 
-        if (Cfg.isAuto()) {
-            log("highway=auto: asking the THM API for an incomplete highway with no workers");
-            startPick();
-            return;
+        Highway h = null;
+        if (!Cfg.isAuto()) {
+            try {
+                Highway.Dir dir = Cfg.highway != null ? Highway.Dir.valueOf(Cfg.highway.toUpperCase()) : highwaySetting.get();
+                boolean dug = Cfg.dug != null ? Boolean.parseBoolean(Cfg.dug) : dugSetting.get();
+                boolean obi = Cfg.obsidian != null ? Boolean.parseBoolean(Cfg.obsidian) : obsidianSetting.get();
+                h = new Highway(dir, dug, obi, flip);
+            } catch (IllegalArgumentException e) {
+                error("Bad highway name in thm-bot.properties: " + Cfg.highway);
+                toggle();
+                return;
+            }
         }
-        Highway h;
-        try {
-            Highway.Dir dir = Cfg.highway != null ? Highway.Dir.valueOf(Cfg.highway.toUpperCase()) : highwaySetting.get();
-            boolean dug = Cfg.dug != null ? Boolean.parseBoolean(Cfg.dug) : dugSetting.get();
-            boolean obi = Cfg.obsidian != null ? Boolean.parseBoolean(Cfg.obsidian) : obsidianSetting.get();
-            h = new Highway(dir, dug, obi, flip);
-        } catch (IllegalArgumentException e) {
-            error("Bad highway name in thm-bot.properties: " + Cfg.highway);
-            toggle();
+
+        if (Cfg.pickAtStart()) {
+            // ask the API which highway to do; the configured one is only the backup if the API cannot be reached
+            log("asking the THM API for an unfinished highway with no workers"
+                + (h != null ? " (backup if it is unreachable: " + h.name() + ")" : ""));
+            startFallback = h;
+            startFallbackGoto = doGoto;
+            startPick();
             return;
         }
         beginHighway(h, doGoto);
@@ -181,6 +192,7 @@ public class HighwayBot extends Module {
     /** Resets everything that belongs to one highway run and starts it (with $goto first, or from here). */
     private void beginHighway(Highway h, boolean doGoto) {
         hw = h;
+        startFallback = null;
         visited.add(ThmApi.key(h.dir, h.dug));
         scanner = new HighwayScanner(hw, hw.dug ? Cfg.dugFloorY : Cfg.paveFloorY);
         gotoTries = 0;
@@ -222,7 +234,16 @@ public class HighwayBot extends Module {
         } catch (RuntimeException e) {
             pickFuture = null;
             Throwable c = e.getCause() != null ? e.getCause() : e;
-            if (pickTries >= Cfg.apiRetries) { fatal("THM API unreachable: " + c.getMessage()); return; }
+            if (pickTries >= Cfg.apiRetries) {
+                if (startFallback != null) {
+                    warning("THM API unreachable (" + c.getMessage() + ") - flying the backup highway " + startFallback.name()
+                        + " from thm-bot.properties instead");
+                    beginHighway(startFallback, startFallbackGoto);
+                    return;
+                }
+                fatal("THM API unreachable: " + c.getMessage());
+                return;
+            }
             pickTries++;
             warning("THM API failed (" + c.getMessage() + "), retrying in 30 s (" + pickTries + "/" + Cfg.apiRetries + ")");
             pickRetryAt = tick + 600;
@@ -680,6 +701,7 @@ public class HighwayBot extends Module {
         state = State.DONE;
         mc.options.keyJump.setDown(false);
         if (Cfg.disconnectOnFinish) {
+            Autostart.stoppedOnPurpose(); // so autostart-on-reconnect does not start it all over again
             if (mc.getConnection() != null) mc.getConnection().getConnection().disconnect(Component.literal("[THM Bot] " + msg));
             if (Cfg.quitGameOnFinish) {
                 Thread t = new Thread(() -> {

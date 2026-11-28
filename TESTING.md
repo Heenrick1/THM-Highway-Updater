@@ -41,6 +41,8 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
 - [ ] For the **first test**, change these lines so the bot does not run off on its own:
 
       autostart=false
+      autostart-on-reconnect=false
+      ask-api-at-start=false
       auto-next=false
       send-goto=false
       spawn-portals=false
@@ -94,12 +96,36 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
 | Firework rockets in your inventory | Warning. |
 | Baritone installed (only when `spawn-portals=true`) | Warning: the bot walks straight at the portal instead. |
 | AnarchyMod installed (only on 6b6t) | Warning. |
+| Meteor's Auto Reconnect is on (only when `autostart-on-reconnect=true`) | Warning: after a kick nothing rejoins the server. |
 
 Minecraft, Java and Meteor Client versions are not in this list: if one of those is wrong, Fabric already
 stops the game from starting and tells you which one.
 
-When that all works, turn `send-goto`, `spawn-portals`, `auto-next` and `autostart` back to `true` one at a
-time and test again after each one.
+When that all works, turn `send-goto`, `spawn-portals`, `ask-api-at-start`, `auto-next`, `autostart` and
+`autostart-on-reconnect` back to `true` one at a time and test again after each one. The two new ones are
+explained step by step just below.
+
+### Asking THM's website at the start (`ask-api-at-start=true`)
+
+- [ ] Set `ask-api-at-start=true` and `send-goto=true`, start the game and turn the bot on.
+- [ ] Chat should say `asking the THM API for an unfinished highway with no workers (backup if it is
+      unreachable: NE)`, then a few `pick: ...` lines, then `next highway: ...`.
+- [ ] Check on THM's website that the highway it picked really is unfinished and has nobody on it.
+- [ ] It should then send `$goto` for **that** highway (not the one in `highway=`).
+- [ ] Backup test (optional): set `api-url=https://example.invalid` and turn the bot on. After 3 failed
+      tries (about a minute) it should say `THM API unreachable ... flying the backup highway NE` and carry on
+      with your `highway=`. Put `api-url=https://api.highwaymen.cc` back afterwards.
+
+### Turning back on after a reconnect (`autostart-on-reconnect=true`)
+
+- [ ] Turn on Meteor's **Auto Reconnect** (Right Shift > **Misc** > **Auto Reconnect**).
+- [ ] Set `autostart-on-reconnect=true`, join, and turn the bot on (or let `autostart` do it).
+- [ ] While it is running, disconnect yourself: press **Esc** > **Disconnect**. (Pulling your internet
+      cable for a few seconds also works.)
+  - Esc > Disconnect returns you to the menu, so Auto Reconnect won't kick in. Rejoin the server yourself:
+    the bot should still say `reconnected - turning the bot back on in a few seconds` and start again.
+- [ ] Now switch the bot **off** yourself, then disconnect and rejoin. It should **not** turn back on.
+- [ ] With `autostart-on-reconnect=false` it should never turn back on after a rejoin.
 
 ---
 

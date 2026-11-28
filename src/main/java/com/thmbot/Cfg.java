@@ -16,7 +16,7 @@ public final class Cfg {
     private Cfg() {}
 
     // run control
-    public static boolean autostart;
+    public static boolean autostart, autostartOnReconnect;
     public static String loginPassword = "";
     public static boolean autoLogin;
     public static String registerCommand = "/register %s %s";
@@ -67,7 +67,7 @@ public final class Cfg {
 
     // THM API / auto-pick
     public static String apiUrl = "https://api.highwaymen.cc";
-    public static boolean autoNext, autoObsidian;
+    public static boolean autoNext, autoObsidian, askApiAtStart;
     public static List<String> autoOrder = new ArrayList<>(), autoModes = new ArrayList<>();
     public static double completeFraction;
     public static long fullLengthCardinal, fullLengthDiagonal;
@@ -88,6 +88,11 @@ public final class Cfg {
         # ── run control ──
         # Turn the bot on by itself a few seconds after joining a server (needed for headless use).
         autostart=true
+        # If the connection drops (kick, server restart, internet hiccup) while the bot is running, turn it back on
+        # by itself after the client rejoins. Something still has to do the rejoining: turn on Meteor's
+        # "auto-reconnect" module (Misc category). It does NOT restart after the bot stopped on purpose
+        # (finished, or a fatal error), or after you switched it off yourself.
+        autostart-on-reconnect=true
         # Cracked (offline-mode) login. The bot reads the server's chat: when it is asked to /register it
         # registers, when asked to /login it logs in. Leave the password empty and the bot makes a random one
         # and saves it here (keep it: the server remembers it for this username).
@@ -119,7 +124,11 @@ public final class Cfg {
         portal-teleport-distance=20
 
         # ── which highway ── (leave a key out to use the module's GUI setting)
-        # N S E W NE NW SE SW, or "auto" = ask the THM API for an incomplete highway with no workers on it
+        # When the bot starts, ask the THM API which highway to do: the first unfinished one that nobody is
+        # working on (see auto-order below). The highway= line is then only a backup, used if the API cannot
+        # be reached. false = always fly the highway= line below.
+        ask-api-at-start=true
+        # N S E W NE NW SE SW, or "auto" = always ask the THM API (no backup)
         highway=NE
         dug=false
         obsidian=true
@@ -226,6 +235,7 @@ public final class Cfg {
         for (String k : d.stringPropertyNames()) if (!p.containsKey(k)) { missingKeys.add(k); p.setProperty(k, d.getProperty(k)); }
 
         autostart = bool("autostart");
+        autostartOnReconnect = bool("autostart-on-reconnect");
         autoLogin = bool("auto-login");
         loginPassword = str("login-password");
         registerCommand = str("register-command");
@@ -302,6 +312,7 @@ public final class Cfg {
 
         apiUrl = str("api-url").replaceAll("/+$", "");
         autoNext = bool("auto-next");
+        askApiAtStart = bool("ask-api-at-start");
         autoModes = list("auto-modes");
         autoOrder = list("auto-order");
         autoObsidian = bool("auto-obsidian");
@@ -330,6 +341,11 @@ public final class Cfg {
 
     public static boolean isAuto() {
         return highway != null && highway.equalsIgnoreCase("auto");
+    }
+
+    /** Does the bot ask the THM API for its first highway (instead of taking highway= as it is)? */
+    public static boolean pickAtStart() {
+        return isAuto() || (askApiAtStart && !apiUrl.isEmpty());
     }
 
     private static String str(String k) { return p.getProperty(k, "").trim(); }
