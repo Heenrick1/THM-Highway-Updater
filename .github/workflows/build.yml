@@ -50,3 +50,30 @@ jobs:
             build/libs/*.jar
             !build/libs/*-sources.jar
             !build/libs/*-dev.jar
+
+  all-in-one:
+    name: All-in-one jar (bot + VolytraFly)
+    needs: [thm-bot, volytrafly]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: THM-Highway-Bot
+          path: bot
+      - uses: actions/download-artifact@v4
+        with:
+          name: VolytraFly
+          path: volytrafly
+      - name: Pack VolytraFly into the bot jar
+        run: |
+          set -e
+          ls -la bot volytrafly
+          BOT=$(ls bot/*.jar | head -n1)
+          VOLY=$(ls volytrafly/*.jar | head -n1)
+          mkdir -p out
+          python3 scripts/bundle.py "$BOT" "$VOLY" "out/$(basename "${BOT%.jar}")-all-in-one.jar"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: THM-Highway-Bot-All-In-One
+          path: out/*.jar
