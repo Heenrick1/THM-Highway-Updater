@@ -89,7 +89,8 @@ public final class Requirements {
         }
 
         if (Cfg.autoLogin && Cfg.loginPassword.isEmpty())
-            err.add("auto-login=true but no login-password could be made or read");
+            err.add("auto-login is on but your password is empty - type your server password in the THM Bot tab"
+                + " (Server login > password), or login-password= in thm-bot.properties. New account? Type /register yourself first");
 
         if (Cfg.elytraTossAt >= Cfg.elytraSwapAt)
             warn.add("elytra-toss-at (" + Cfg.elytraTossAt + ") should be lower than elytra-swap-at (" + Cfg.elytraSwapAt + ")");
