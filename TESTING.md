@@ -95,6 +95,8 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
 | A usable elytra, worn or in your inventory | Error if `kit-bots` is empty too, otherwise a warning (the bot will try to get some). |
 | Baritone installed (only when `spawn-portals=true`) | Warning: the bot walks straight at the portal instead. |
 | AnarchyMod installed (only on 6b6t) | Warning. |
+| `fps-limit` is 0 or between 10 and 260 | Error. Below 30 is a warning (flying may get less smooth). |
+| Dynamic FPS (only if you have it) | Warning if `dynamic-fps-off=false`, or if the bot can't switch it off. |
 | Meteor's Auto Reconnect is on (only when `autostart-on-reconnect=true`) | Warning: after a kick nothing rejoins the server. |
 
 Minecraft, Java and Meteor Client versions are not in this list: if one of those is wrong, Fabric already
@@ -103,6 +105,17 @@ stops the game from starting and tells you which one.
 When that all works, turn `send-goto`, `spawn-portals`, `ask-api-at-start`, `auto-next`, `autostart` and
 `autostart-on-reconnect` back to `true` one at a time and test again after each one. The two new ones are
 explained step by step just below.
+
+### Frame rate and Dynamic FPS
+
+- [ ] Turn the bot on. Chat should say `max framerate set to 60 FPS while the bot runs`. Press **F3**: the
+      number at the top left should be about 60.
+- [ ] Turn the bot off. Your own Max Framerate (Options > Video Settings) should be back to what it was.
+- [ ] Set `fps-limit=30`, turn the bot on again: F3 should show about 30.
+- [ ] If you have the **Dynamic FPS** mod: chat should say `turned Dynamic FPS off while the bot runs`.
+      Click on another window (so Minecraft is in the background): the game should keep running smoothly.
+      Turn the bot off: Dynamic FPS should work again (the game slows down in the background).
+- [ ] Without Dynamic FPS there should be no Dynamic FPS line at all.
 
 ### Asking THM's website at the start (`ask-api-at-start=true`)
 
