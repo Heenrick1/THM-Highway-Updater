@@ -12,8 +12,10 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
  * Walks through the nether portals of the spawn lobbies (default 2), one after the other, using Meteor's
  * path manager (Baritone if its jar is installed). Tick-driven: call tick() every game tick until finished().
  *
- * Per portal: wait -> find the nearest nether_portal block -> path into it -> a sudden jump in position (or a
- * new join) means we were teleported -> next portal. A portal that does nothing for portal-timeout-seconds is
+ * Per portal: wait -> find the portal (the position typed in portal-positions, else the nearest nether_portal
+ * block) -> Baritone walks close to it -> the last few blocks are walked by hand right into the middle of the
+ * bottom portal block (Baritone's "go to block" goal stops NEXT to the block, which left us standing short of
+ * the portal) -> a sudden jump in position (or a new join) means we were teleported -> next portal. A portal that does nothing for portal-timeout-seconds is
  * skipped after portal-retries tries so the bot never gets stuck in the lobby.
  *
  * Progress is kept across joins (lobbies may be separate worlds); it resets when the last portal was
@@ -29,7 +31,8 @@ public final class SpawnPortals {
     private int timer, walkTicks, retries, searchTries;
     private BlockPos target;
     private Vec3 lastPos;
-    private boolean manualWalk;
+    private boolean manualWalk;   // walking by hand: no Baritone, or the last few blocks into the portal
+    private boolean finalApproach; // close to the portal: Baritone is stopped, we walk in by hand
 
     /** Called on every join. */
     public void onJoin() {
@@ -64,6 +67,7 @@ public final class SpawnPortals {
                 }
                 searchTries = 0;
                 walkTicks = 0;
+                finalApproach = false;
                 MeteorClient.LOG.info("[thm] portal {}/{}: going to {}", through + 1, Cfg.portalCount, target);
                 startWalking();
                 state = S.WALK;
@@ -74,7 +78,18 @@ public final class SpawnPortals {
                     teleported();
                     return;
                 }
-                if (walkTicks % 40 == 0) startWalking();           // keep the path alive / re-aim
+                if (!finalApproach && horizontalDistance() <= Cfg.portalWalkInDistance) {
+                    // Baritone would stop beside the portal: take over and walk into its middle
+                    try { PathManagers.get().stop(); } catch (Throwable ignored) {}
+                    finalApproach = true;
+                    manualWalk = true;
+                    MeteorClient.LOG.info("[thm] close to portal {}/{}, walking in", through + 1, Cfg.portalCount);
+                }
+                if (!finalApproach && walkTicks % 40 == 0) startWalking(); // keep the path alive / re-aim
+                if (finalApproach && horizontalDistance() > Cfg.portalWalkInDistance + 3) {
+                    finalApproach = false;                          // got pushed away: let Baritone path again
+                    startWalking();
+                }
                 if (manualWalk) aimAndWalk();
                 if (walkTicks > Cfg.portalTimeoutTicks) {
                     stopWalking();
@@ -104,9 +119,27 @@ public final class SpawnPortals {
         state = S.DONE;
     }
 
+    /** The portal block to walk into: always the bottom block of a portal column (the one you stand in). */
     private BlockPos findPortal() {
-        int r = Cfg.portalSearchRadius, ry = 16;
-        BlockPos c = mc.player.blockPosition();
+        BlockPos p = null;
+        if (through < Cfg.portalPositions.size()) {
+            int[] xyz = Cfg.portalPositions.get(through);
+            BlockPos typed = new BlockPos(xyz[0], xyz[1], xyz[2]);
+            // the typed spot is usually the block you stood on or in: snap to the nearest portal block around it
+            p = nearestPortal(typed, 3, 3);
+            if (p == null) {
+                if (!mc.level.getChunkSource().hasChunk(typed.getX() >> 4, typed.getZ() >> 4)) return null; // not loaded yet
+                MeteorClient.LOG.warn("[thm] no portal block near the typed position {}, walking there anyway", typed);
+                return typed;
+            }
+        }
+        if (p == null) p = nearestPortal(mc.player.blockPosition(), Cfg.portalSearchRadius, 16);
+        if (p == null) return null;
+        while (mc.level.getBlockState(p.below()).is(Blocks.NETHER_PORTAL)) p = p.below();
+        return p;
+    }
+
+    private BlockPos nearestPortal(BlockPos c, int r, int ry) {
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
@@ -131,9 +164,16 @@ public final class SpawnPortals {
         if (!manualWalk) pm.moveTo(target, false);
     }
 
+    private double horizontalDistance() {
+        double dx = target.getX() + 0.5 - mc.player.getX(), dz = target.getZ() + 0.5 - mc.player.getZ();
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
     private void aimAndWalk() {
         if (target == null) return;
         double dx = target.getX() + 0.5 - mc.player.getX(), dz = target.getZ() + 0.5 - mc.player.getZ();
+        // in the middle of the portal: stand still and let it teleport us (walking on would carry us out the back)
+        if (dx * dx + dz * dz < 0.3 * 0.3) { mc.options.keyUp.setDown(false); return; }
         mc.player.setYRot((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
         mc.options.keyUp.setDown(true);
         if (mc.player.horizontalCollision && mc.player.onGround()) mc.player.jumpFromGround();
@@ -143,5 +183,6 @@ public final class SpawnPortals {
         try { PathManagers.get().stop(); } catch (Throwable ignored) {}
         if (mc.options != null) mc.options.keyUp.setDown(false);
         manualWalk = false;
+        finalApproach = false;
     }
 }
