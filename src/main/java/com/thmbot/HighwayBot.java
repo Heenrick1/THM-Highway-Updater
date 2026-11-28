@@ -54,6 +54,7 @@ public class HighwayBot extends Module {
     private ElytraSupply supply;
     private String kitbot;
     private int tick;
+    private int unmatchedLogAt;
     private int waitUntil;
     private String fatalReason;
 
@@ -109,6 +110,7 @@ public class HighwayBot extends Module {
 
         supply = new ElytraSupply(this);
         tick = 0;
+        unmatchedLogAt = 0;
         fatalReason = null;
         chatQueue.clear();
         chatCooldown = 0;
@@ -347,8 +349,20 @@ public class HighwayBot extends Module {
     // ═════════════════════════════════════════════════════════════════════════
     @EventHandler
     private void onMessage(ReceiveMessageEvent event) {
-        String line = event.getMessage().getString();
+        // ChatFilter skips our own notices (and anything printed while handling a line), so nothing printed
+        // here can come back as a new chat line and loop
+        ChatFilter.handle(event.getMessage().getString(), this::onChatLine);
+    }
+
+    private void onChatLine(String line) {
         if (followGoto(line)) return;
+        // "KitBot1 whispers: Going to highway E, please wait to teleport" is only an info line, and a whisper
+        // is typed by a player, so it must never be read as a teleport request
+        if (ChatFilter.isWhisper(line)) {
+            if (line.toLowerCase(Locale.ROOT).contains("teleport"))
+                ThmBotAddon.LOG.info("[thm] kitbot info: {}", ChatFilter.shorten(line));
+            return;
+        }
         for (Pattern p : TPA_PATTERNS) {
             Matcher m = p.matcher(line);
             if (!m.find()) continue;
@@ -362,8 +376,10 @@ public class HighwayBot extends Module {
             return;
         }
         String low = line.toLowerCase();
-        if ((low.contains("teleport") || low.contains("tpa")) && !low.startsWith("<")) {
-            log("unmatched teleport line (add a pattern if it was a request): " + line);
+        if ((low.contains("teleport") || low.contains("tpa")) && !low.startsWith("<") && tick >= unmatchedLogAt) {
+            // debug note: log file only (never chat), at most once every 5 s, cut to 200 characters
+            unmatchedLogAt = tick + 100;
+            ThmBotAddon.LOG.info("[thm] unmatched teleport line (add a pattern if it was a request): {}", ChatFilter.shorten(line));
         }
     }
 
