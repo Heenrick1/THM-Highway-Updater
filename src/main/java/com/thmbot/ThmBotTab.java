@@ -60,6 +60,8 @@ public class ThmBotTab extends Tab {
             "If the connection drops while the bot is flying, start again after the client rejoins. Meteor's auto-reconnect module (Misc) does the rejoining.", true);
         bool(run, "disconnect-on-finish", "Disconnect when done", "Leave the server when the bot has finished or hit a problem it cannot fix.", true);
         bool(run, "quit-game-on-finish", "Close game when done", "Close Minecraft completely when the bot has finished or hit a problem it cannot fix.", true);
+        bool(run, "force-exit-on-quit", "Close fast on Quit Game",
+            "End the game process as soon as Minecraft has saved and closed, instead of hanging for about 15 seconds (Baritone's background threads keep it running).", true);
 
         SettingGroup login = settings.createGroup("Server login");
         bool(login, "auto-login", "Auto login", "Answer the server's /register and /login messages by itself (cracked servers).", true);
