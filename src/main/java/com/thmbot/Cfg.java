@@ -32,7 +32,9 @@ public final class Cfg {
     public static boolean portalsEnabled;
     public static int portalCount, portalStartDelayTicks, portalBetweenDelayTicks, portalSearchRadius,
         portalTimeoutTicks, portalRetries;
-    public static double portalTeleportDistance;
+    public static double portalTeleportDistance, portalWalkInDistance;
+    /** Portal positions typed by the user (portal 1, portal 2, ...). Empty = find the nearest portal. */
+    public static List<int[]> portalPositions = new ArrayList<>();
 
     // which highway (null = the line was left empty: use the built-in default)
     public static String highway, dug, obsidian, flipEastWest, sendGoto, kitbot;
@@ -133,6 +135,12 @@ public final class Cfg {
         portal-retries=2
         # A jump in position bigger than this (blocks) in one tick counts as "teleported".
         portal-teleport-distance=20
+        # Optional: where the portals are, as  x y z  (F3 screen), one per portal, separated by ;
+        # e.g.  portal-positions=12 64 -30; 5 70 18   Leave empty to walk to the nearest portal.
+        portal-positions=
+        # When Baritone gets this close (blocks) to the portal, the bot stops Baritone and walks the last bit
+        # itself, right into the middle of the portal (Baritone alone stops next to it).
+        portal-walk-in-distance=3
 
         # ── which highway ──
         # When the bot starts, ask the THM API which highway to do: the first unfinished one that nobody is
@@ -268,6 +276,19 @@ public final class Cfg {
         portalTimeoutTicks = integer("portal-timeout-seconds") * 20;
         portalRetries = Math.max(1, integer("portal-retries"));
         portalTeleportDistance = dbl("portal-teleport-distance");
+        portalWalkInDistance = Math.max(1.5, dbl("portal-walk-in-distance"));
+        portalPositions = new ArrayList<>();
+        for (String part : str("portal-positions").split(";")) {
+            String t = part.trim().replace(",", " ");
+            if (t.isEmpty()) continue;
+            String[] n = t.split("\\s+");
+            try {
+                if (n.length != 3) throw new NumberFormatException();
+                portalPositions.add(new int[] { Integer.parseInt(n[0]), Integer.parseInt(n[1]), Integer.parseInt(n[2]) });
+            } catch (NumberFormatException e) {
+                problems.add("portal-positions: \"" + part.trim() + "\" should be three whole numbers  x y z  (ignored)");
+            }
+        }
 
         highway = optional("highway");
         dug = optional("dug");

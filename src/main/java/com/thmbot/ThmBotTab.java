@@ -95,6 +95,10 @@ public class ThmBotTab extends Tab {
         SettingGroup lobby = settings.createGroup("Spawn lobby");
         bool(lobby, "spawn-portals", "Walk through portals", "After logging in, walk through the nether portals of the spawn lobbies.", true);
         integer(lobby, "portal-count", "Number of portals", "How many lobby portals to walk through.", 2, 0, 10);
+        integer(lobby, "portal-start-delay-seconds", "Wait before first portal",
+            "Seconds to wait (after the 15 s join wait) before walking to the first portal.", 8, 0, 120);
+        string(lobby, "portal-positions", "Portal positions",
+            "Optional. Where each portal is, as x y z from the F3 screen, separated by ; (e.g. 12 64 -30; 5 70 18). Empty = walk to the nearest portal.", "");
 
         SettingGroup perf = settings.createGroup("Performance");
         bool(perf, "dynamic-fps-off", "Turn off Dynamic FPS", "Turn the Dynamic FPS mod off while the bot runs (it slows the game when the window is in the background). Does nothing without that mod.", true);
