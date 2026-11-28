@@ -32,26 +32,22 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
 - [ ] In the main menu, Meteor shows its name in the corner. Press **Right Shift** to open Meteor's menu.
       Under **Movement** you should see **THM Highway Bot**, and VolytraFly should be there too.
 
-## 2. Edit the settings file
+## 2. Set the settings (THM Bot tab)
 
-- [ ] Close the game after the first launch. The bot has now written
-      `.minecraft/meteor-client/thm-bot.properties`.
-- [ ] Open that file with a text editor (right click > Open with > Notepad). Lines starting with `#` are
-      explanations and are ignored.
-- [ ] For the **first test**, change these lines so the bot does not run off on its own:
-
-      autostart=false
-      autostart-on-reconnect=false
-      ask-api-at-start=false
-      auto-next=false
-      send-goto=false
-      spawn-portals=false
-
-- [ ] Set the highway you will test on, for example `highway=NE` (`N S E W NE NW SE SW`).
-      For a dug highway also set `dug=true`. For a paved highway without obsidian set `obsidian=false`.
-- [ ] `login-password=`: leave it empty and the bot creates one and writes it back into this file. If your
-      account is already registered on the server, type your password after the `=` instead.
-- [ ] Save the file (Ctrl + S). Spaces around `=` are not needed.
+- [ ] Still in the main menu, press **Right Shift**. At the top of Meteor's menu click the **THM Bot** tab.
+      You should see groups like *Start and stop*, *Server login*, *Which highway*, *Performance*.
+- [ ] For the **first test**, switch these **off** so the bot does not run off on its own:
+      `autostart`, `autostart-on-reconnect`, `ask-api-at-start`, `auto-next`, `send-goto`, `spawn-portals`.
+- [ ] Set **highway** to the one you will test on, for example `NE`.
+      For a dug highway turn on `dug`. For a paved highway without obsidian turn off `obsidian`.
+- [ ] **password**: leave it empty and the bot creates one the first time. If your account is already
+      registered on the server, type your password there. It should show as stars (`****`), not letters.
+- [ ] Press **Escape** to close the menu. That saves the settings.
+- [ ] Check it worked: open the tab again. Your changes should still be there.
+- [ ] (Optional) Close the game and open `.minecraft/meteor-client/thm-bot.properties` with Notepad. The
+      lines you changed (for example `autostart=false`) should have the new values, and the `#` comment lines
+      should still be there. Change one line by hand (for example `fps-limit=30`), save, start the game, and
+      check the THM Bot tab now shows 30.
 - [ ] Remember: after you update the bot to a newer version, delete this file once so new settings get added.
 
 ## 3. First run (with a window)

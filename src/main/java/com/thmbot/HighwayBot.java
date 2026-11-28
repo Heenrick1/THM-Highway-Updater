@@ -2,11 +2,7 @@ package com.thmbot;
 
 import meteordevelopment.meteorclient.events.game.ReceiveMessageEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
-import meteordevelopment.meteorclient.settings.BoolSetting;
-import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.Setting;
-import meteordevelopment.meteorclient.settings.SettingGroup;
-import meteordevelopment.meteorclient.settings.StringSetting;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
@@ -50,20 +46,6 @@ public class HighwayBot extends Module {
         Pattern.compile("(\\w{3,16}) (?:has )?(?:requested|wants|would like) you to teleport to (?:them|him|her)", Pattern.CASE_INSENSITIVE),
         Pattern.compile("(?:teleport request from|tpa from|tpahere from) (\\w{3,16})", Pattern.CASE_INSENSITIVE),
     };
-
-    private final SettingGroup sg = settings.getDefaultGroup();
-    private final Setting<Highway.Dir> highwaySetting = sg.add(new EnumSetting.Builder<Highway.Dir>()
-        .name("highway").description("Which highway to fly (overridden by thm-bot.properties).").defaultValue(Highway.Dir.NE).build());
-    private final Setting<Boolean> dugSetting = sg.add(new BoolSetting.Builder()
-        .name("dug").description("It is a dug highway (dugN, dugNE, ...).").defaultValue(false).build());
-    private final Setting<Boolean> obsidianSetting = sg.add(new BoolSetting.Builder()
-        .name("obsidian").description("A paved highway has 3 obsidian in the middle (off = plain pave).").defaultValue(true).build());
-    private final Setting<Boolean> flipSetting = sg.add(new BoolSetting.Builder()
-        .name("flip-east-west").description("Treat East as -X and West as +X (the THM guide's cardinal wording).").defaultValue(false).build());
-    private final Setting<Boolean> gotoSetting = sg.add(new BoolSetting.Builder()
-        .name("send-goto").description("Send /w <kitbot> $goto <highway> first.").defaultValue(true).build());
-    private final Setting<String> kitbotSetting = sg.add(new StringSetting.Builder()
-        .name("kitbot").description("Name of the bot that answers $goto and $update.").defaultValue("kitbot1").build());
 
     // run state
     private State state = State.DONE;
@@ -111,7 +93,7 @@ public class HighwayBot extends Module {
     private boolean endWaiting;
 
     public HighwayBot() {
-        super(Categories.Movement, "thm-highway-bot", "Flies a highway with VolytraFly, scans it, talks to kitbot1 and restocks elytras.");
+        super(Categories.Movement, "thm-highway-bot", "Flies a highway with VolytraFly, scans it, talks to kitbot1 and restocks elytras. Its settings are in the \"THM Bot\" tab at the top of this menu.");
     }
 
     // ═════════════════════════════════════════════════════════════════════════
@@ -121,9 +103,9 @@ public class HighwayBot extends Module {
     public void onActivate() {
         if (mc.player == null || mc.level == null) { warning("Join a world first."); toggle(); return; }
         Cfg.load();
-        flip = Cfg.flipEastWest != null ? Boolean.parseBoolean(Cfg.flipEastWest) : flipSetting.get();
-        kitbot = Cfg.kitbot != null ? Cfg.kitbot : kitbotSetting.get();
-        boolean doGoto = Cfg.sendGoto != null ? Boolean.parseBoolean(Cfg.sendGoto) : gotoSetting.get();
+        flip = Cfg.flipEastWest != null ? Boolean.parseBoolean(Cfg.flipEastWest) : false;
+        kitbot = Cfg.kitbot != null ? Cfg.kitbot : "kitbot1";
+        boolean doGoto = Cfg.sendGoto != null ? Boolean.parseBoolean(Cfg.sendGoto) : true;
 
         supply = new ElytraSupply(this);
         tick = 0;
@@ -143,9 +125,9 @@ public class HighwayBot extends Module {
         Highway h = null;
         if (!Cfg.isAuto()) {
             try {
-                Highway.Dir dir = Cfg.highway != null ? Highway.Dir.valueOf(Cfg.highway.toUpperCase()) : highwaySetting.get();
-                boolean dug = Cfg.dug != null ? Boolean.parseBoolean(Cfg.dug) : dugSetting.get();
-                boolean obi = Cfg.obsidian != null ? Boolean.parseBoolean(Cfg.obsidian) : obsidianSetting.get();
+                Highway.Dir dir = Cfg.highway != null ? Highway.Dir.valueOf(Cfg.highway.toUpperCase()) : Highway.Dir.NE;
+                boolean dug = Cfg.dug != null ? Boolean.parseBoolean(Cfg.dug) : false;
+                boolean obi = Cfg.obsidian != null ? Boolean.parseBoolean(Cfg.obsidian) : true;
                 h = new Highway(dir, dug, obi, flip);
             } catch (IllegalArgumentException e) {
                 error("Bad highway name in thm-bot.properties: " + Cfg.highway);
