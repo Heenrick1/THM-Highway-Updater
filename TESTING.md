@@ -60,13 +60,13 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
 - [ ] **Login:** watch chat. When the server asks you to `/register` or `/login`, the bot should answer by
       itself within a couple of seconds.
   - [ ] Did it log in? If not, screenshot the server's exact login message (see guess **A** below).
-- [ ] Go to the start of the highway in the Nether yourself, with elytras and fireworks in your inventory.
+- [ ] Go to the start of the highway in the Nether yourself, with elytras in your inventory (fireworks are not needed: VolytraFly flies without them).
 - [ ] Turn the bot on: press Right Shift, find **THM Highway Bot** under Movement, and click it (or type
       `.toggle thm-highway-bot` in chat).
 - [ ] **Startup checks.** Right after you turn it on, the bot checks that it has everything it needs and
       prints the result in chat:
   - `startup checks passed` means all is fine. Lines starting with `check:` above it are **warnings**: the
-    bot still starts, but read them (for example "no firework rockets in your inventory").
+    bot still starts, but read them (for example "Baritone is not installed").
   - Lines starting with `MISSING:` are **errors**. The bot then prints `Not starting: ...` and turns itself
     off. Fix what the line says (see the table below), then turn the bot on again.
   - [ ] Try it once on purpose: take all elytras out of your inventory, set `kit-bots=` (empty) in the
@@ -93,7 +93,6 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
 | Settings file from an older version | Warning: delete the file once so the new settings get written. |
 | `keep-items` contains `elytra` | Error (otherwise the bot throws its spares away). Wrong item names are warnings. |
 | A usable elytra, worn or in your inventory | Error if `kit-bots` is empty too, otherwise a warning (the bot will try to get some). |
-| Firework rockets in your inventory | Warning. |
 | Baritone installed (only when `spawn-portals=true`) | Warning: the bot walks straight at the portal instead. |
 | AnarchyMod installed (only on 6b6t) | Warning. |
 | Meteor's Auto Reconnect is on (only when `autostart-on-reconnect=true`) | Warning: after a kick nothing rejoins the server. |
