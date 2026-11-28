@@ -7,17 +7,21 @@ all-in-one jar, never both.
 
 ## What's new
 
-- **New THM Bot tab in the game.** Press **Right Shift** and click **THM Bot** at the top of Meteor's menu.
-  You can change the everyday settings there: highway, login password (shown as stars), auto start, FPS
-  limit and more. Changes are saved when you close the menu. The settings file still works too.
-- **Picks a highway for you.** When the bot starts, it asks THM's website for an unfinished highway that
-  nobody is working on. Your own `highway` setting is only used if the website can't be reached.
-- **Restarts after a disconnect.** If you get kicked or lose connection while the bot is flying, it turns
-  itself back on after you rejoin (turn on Meteor's **auto-reconnect** module for the rejoining).
-- **Lighter on your computer.** While the bot runs it caps the frame rate (`fps-limit`, 60 by default) and
-  switches the Dynamic FPS mod off, so the game doesn't slow down in the background.
-- **No more fireworks warning.** VolytraFly flies without fireworks, so the bot stopped asking for them.
-- **Password guide.** The README now has a step by step "Setting your password" section.
+- **Paved or dug comes from `$goto`.** The highway names now work like kitbot1's: `NE` is the paved NE
+  highway and `dugNE` is the dug one. Pick one of the 16 in the THM Bot tab (or write it in `highway=`). The
+  bot sends `$goto` with that name and checks the road as paved or dug to match. The old `dug=true` setting
+  still works, but you don't need it any more.
+- **You can steer it with `$goto`.** While the bot runs, type for example `/w kitbot1 $goto dugSE`. The bot
+  switches to that highway and waits for kitbot1's teleport. Other players' public chat is ignored.
+- **One hour between visits.** After a highway is updated (by you, or by another worker THM shows on it) the
+  bot leaves it alone for 60 minutes (`highway-cooldown-minutes` in the tab). If every free highway was
+  updated recently, it waits instead of flying one again.
+- **Spawn portals fixed.** The bot now walks all the way into each spawn-lobby portal instead of stopping
+  next to it. If it picks the wrong portal, you can type where your portals are in the tab
+  (**Portal positions**, as `x y z`, separated by `;`).
+- **Better railing checks.** On paved highways the bot also checks that the space above the railings is
+  clear, and reports blocks sitting on top of them.
+- **Quit Game closes right away.** The game no longer hangs for about 15 seconds after you press Quit Game.
 
 Minecraft 26.3, Fabric Loader 0.19.5, Java 25. Not tested in the real game yet: follow TESTING.md in the
 repo.
