@@ -44,9 +44,43 @@ public final class Highway {
         this.diagonal = x != 0 && z != 0;
     }
 
-    /** Name as the kitbot knows it: "NE" or "dugNE". */
+    /** Name as the kitbot knows it: "NE" or "dugNE" (the "dug" part is goto-dug-prefix in the settings). */
     public String name() {
-        return (dug ? "dug" : "") + dir.name();
+        return name(dir, dug);
+    }
+
+    /** "NE" or "dugNE": the text after $goto / $update for this highway. */
+    public static String name(Dir dir, boolean dug) {
+        return (dug ? Cfg.gotoDugPrefix : "") + dir.name();
+    }
+
+    /** A highway direction plus whether it is the dug one, e.g. what "$goto dugNE" asks for. */
+    public record Choice(Dir dir, boolean dug) {
+        @Override public String toString() { return name(dir, dug); }
+    }
+
+    /**
+     * Reads a highway name the way kitbot writes it: "NE" = paved NE, "dugNE" = dug NE.
+     * Case and spaces / _ / - between the parts do not matter ("DUG ne", "dug_NE" work too).
+     * @return null when the text is not a highway
+     */
+    public static Choice parse(String text) {
+        if (text == null) return null;
+        String t = text.trim().replaceAll("[\\s_-]+", "").toUpperCase(java.util.Locale.ROOT);
+        boolean dug = false;
+        String prefix = Cfg.gotoDugPrefix.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!prefix.isEmpty() && t.startsWith(prefix) && t.length() > prefix.length()) {
+            dug = true;
+            t = t.substring(prefix.length());
+        } else if (t.startsWith("DUG") && t.length() > 3) {
+            dug = true;
+            t = t.substring(3);
+        }
+        try {
+            return new Choice(Dir.valueOf(t), dug);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /** Distance travelled along the axis. */

@@ -38,8 +38,9 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
       You should see groups like *Start and stop*, *Server login*, *Which highway*, *Performance*.
 - [ ] For the **first test**, switch these **off** so the bot does not run off on its own:
       `autostart`, `autostart-on-reconnect`, `ask-api-at-start`, `auto-next`, `send-goto`, `spawn-portals`.
-- [ ] Set **highway** to the one you will test on, for example `NE`.
-      For a dug highway turn on `dug`. For a paved highway without obsidian turn off `obsidian`.
+- [ ] Set **highway** to the one you will test on, for example `NE` for the paved NE highway or `dugNE`
+      for the dug one (the same name kitbot's `$goto` uses). For a paved highway without obsidian turn off
+      `obsidian`.
 - [ ] **password**: leave it empty and the bot creates one the first time. If your account is already
       registered on the server, type your password there. It should show as stars (`****`), not letters.
 - [ ] Press **Escape** to close the menu. That saves the settings.
@@ -154,6 +155,11 @@ The bot recognises messages by their words, and the exact words on 6b6t are unkn
     line. It goes into `HighwayBot.TPA_PATTERNS` in the code.
 - [ ] **`$goto` and `$update`.** Write down what kitbot1 replies when it gets `/w kitbot1 $goto NE` and
       `/w kitbot1 $update NE`. After an update the bot should print `update ok`.
+- [ ] **Dug `$goto`.** Set highway to `dugNE` and start the bot with `send-goto` on. In chat it should say
+      `$goto dugNE (attempt 1/3)` and at the start `dugNE: direction (1,-1) DIG`.
+- [ ] **`$goto` typed by hand.** While the bot runs, type `/w kitbot1 $goto dugSE`. The bot should print
+      `saw "$goto dugSE" in chat - switching to dugSE (dug)`. If it prints nothing, copy the line the server
+      showed for your whisper (for example `[me -> kitbot1] $goto dugSE`) and send it to Claude.
 - [ ] **Elytra kits.** Write down LegionKits' reply to `/w LegionKits ?kit elytra 3`.
 
 ### B. VolytraFly setting names

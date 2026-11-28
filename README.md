@@ -23,7 +23,9 @@ It does **not** dig or pave highways. It only flies them and keeps track.
 - **Flies the highway** using the VolytraFly addon (it's packed into the bot, so you don't need to get it).
 - **Keeps you on the right road.** It checks your direction all the time and stops if you drift too far.
 - **Talks to kitbot1.** It sends `$goto` at the start, `$update` every 4 minutes while flying, and again at
-  the end, and it accepts kitbot1's teleport requests for you.
+  the end, and it accepts kitbot1's teleport requests for you. The `$goto` decides the road type too:
+  `$goto NE` means the **paved** NE highway, `$goto dugNE` the **dug** NE highway, and the bot scans the
+  road the same way it asked for it.
 - **Keeps you stocked with elytras.** When they run low it unpacks shulkers from your inventory, then
   tries your ender chest, then asks LegionKits for a kit (and accepts their teleport).
 - **Cleans your inventory** every 5 seconds. It throws away broken elytras and anything that isn't on your
@@ -151,8 +153,8 @@ The ones you'll most likely change (most of them are also in the tab):
 | Setting | What it does |
 | --- | --- |
 | `ask-api-at-start=true` | When the bot starts, it asks THM's website which highway to do (the first unfinished one nobody is working on). Set `false` to always fly the `highway=` one yourself. |
-| `highway=NE` | Your own highway: `N S E W NE NW SE SW`. With `ask-api-at-start=true` this is only a **backup**, flown if THM's website can't be reached. `auto` = always ask the website, no backup. |
-| `dug=false` | Set to `true` for a dug highway instead of a paved one. |
+| `highway=NE` | Your own highway, written exactly like kitbot's `$goto`: `N S E W NE NW SE SW` for a **paved** one, or with `dug` in front (`dugN`, `dugNE`, ... `dugSW`) for a **dug** one. The bot sends `$goto` with this name and scans the road as paved or dug to match. With `ask-api-at-start=true` this is only a **backup**, flown if THM's website can't be reached. `auto` = always ask the website, no backup. |
+| `follow-goto-in-chat=true` | If you send kitbot a `$goto` yourself while the bot runs (for example `/w kitbot1 $goto dugSE`), the bot switches to that highway and type and waits for the teleport. (See "Sending $goto yourself" below.) |
 | `login-password=` | Your server password. See [Setting your password](#setting-your-password). |
 | `autostart=true` | The bot switches on by itself about 15 seconds after you join. Set `false` to start it yourself. |
 | `autostart-on-reconnect=true` | If you get disconnected while the bot is running, it switches itself back on after you rejoin. Set `false` to turn this off. (See "Reconnecting" below.) |
@@ -191,6 +193,29 @@ it looked at, then `next highway: ...`.
   and says so in chat.
 - If every highway is finished or taken, it stops and says `done: no incomplete highway without workers left`.
 - Want to fly one particular highway? Set `ask-api-at-start=false` and put it in `highway=`.
+
+### Paved or dug: the `$goto` decides
+
+kitbot1 has two kinds of highway for each direction: `$goto NE` takes you to the **paved** NE highway and
+`$goto dugNE` to the **dug** NE highway. The bot uses that one name for everything:
+
+- When THM's website picks a dug highway, the bot sends `$goto dugNE` (and `$update dugNE`) and scans the
+  road as a dug one. For a paved pick it sends `$goto NE` and scans it as paved.
+- When you choose the highway yourself, write it the same way in `highway=` (or pick it in the THM Bot tab):
+  `NE` for paved, `dugNE` for dug.
+- The old `dug=true` line still works (it turns `highway=NE` into `dugNE`), but you don't need it any more.
+  When you change the highway in the THM Bot tab, the bot sets `dug=false` for you, so it can't add "dug" twice.
+- If kitbot ever changes how the command looks, the two file-only settings `goto-command=$goto` and
+  `goto-dug-prefix=dug` let you match it without a new version.
+
+### Sending $goto yourself
+
+With `follow-goto-in-chat=true` (the default) you can steer the bot while it runs: type for example
+`/w kitbot1 $goto dugSE`. When the server shows that message in chat, the bot prints
+`saw "$goto dugSE" in chat - switching to dugSE (dug)`, stops flying if it was in the air, waits for kitbot1's
+teleport and then flies the dug SE highway. It ignores public chat (lines that start with `<name>`) and lines
+that don't mention the kitbot, so other players can't steer it. It also won't switch in the middle of
+restocking elytras.
 
 ### Reconnecting
 
