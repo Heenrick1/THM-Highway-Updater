@@ -18,8 +18,10 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
  * the portal) -> a sudden jump in position (or a new join) means we were teleported -> next portal. A portal that does nothing for portal-timeout-seconds is
  * skipped after portal-retries tries so the bot never gets stuck in the lobby.
  *
- * Progress is kept across joins (lobbies may be separate worlds); it resets when the last portal was
- * more than 2 minutes ago, so a reconnect later starts the lobby walk again.
+ * Progress is kept across joins on the SAME connection (the portals move us between servers behind the proxy).
+ * A new connection (a reconnect after a disconnect) always starts the whole lobby walk again from portal 1,
+ * because on 6b6t every reconnect lands you back in the first lobby. The server's "enter the server through
+ * the portal" line also restarts the walk if we thought we were already done.
  */
 public final class SpawnPortals {
     private enum S { WAIT, SEARCH, WALK, DONE }
@@ -34,15 +36,32 @@ public final class SpawnPortals {
     private boolean manualWalk;   // walking by hand: no Baritone, or the last few blocks into the portal
     private boolean finalApproach; // close to the portal: Baritone is stopped, we walk in by hand
 
-    /** Called on every join. */
-    public void onJoin() {
-        if (System.currentTimeMillis() - lastThroughMs > 120_000L) through = 0;
-        if (state == S.WALK) { through++; lastThroughMs = System.currentTimeMillis(); }
+    /** Called on every join. newConnection = a fresh login (first join or a reconnect), not a proxy server switch. */
+    public void onJoin(boolean newConnection) {
+        if (newConnection || System.currentTimeMillis() - lastThroughMs > 120_000L) through = 0;
+        else if (state == S.WALK) { through++; lastThroughMs = System.currentTimeMillis(); }
         stopWalking();
         retries = 0;
         state = through >= Cfg.portalCount ? S.DONE : S.WAIT;
         timer = through == 0 ? Cfg.portalStartDelayTicks : Cfg.portalBetweenDelayTicks;
         lastPos = null;
+    }
+
+    /**
+     * The server says we are in the lobby (e.g. "Please enter the server through the portal"). If we thought the
+     * portals were done, start the lobby walk again from portal 1. Returns true if it restarted.
+     */
+    public boolean backInLobby() {
+        if (!Cfg.portalsEnabled || state != S.DONE) return false; // mid-walk: already handling the lobby
+        stopWalking();
+        through = 0;
+        retries = 0;
+        searchTries = 0;
+        lastPos = null;
+        state = Cfg.portalCount > 0 ? S.WAIT : S.DONE;
+        timer = Cfg.portalStartDelayTicks;
+        MeteorClient.LOG.info("[thm] server says we are in the lobby: walking through the portals again");
+        return state != S.DONE;
     }
 
     public boolean finished() {
