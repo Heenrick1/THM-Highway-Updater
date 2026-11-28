@@ -49,7 +49,6 @@ It does **not** dig or pave highways. It only flies them and keeps track.
 | Fabric Loader | 0.19.5 | fabricmc.net/use |
 | Meteor Client | 26.3 build | meteorclient.com |
 | AnarchyMod | latest | mod.6b6t.org (6b6t needs it) |
-| Baritone (optional) | 26.3 build | only helps with walking through the spawn portals |
 
 ---
 
@@ -66,7 +65,7 @@ It does **not** dig or pave highways. It only flies them and keeps track.
    - the `-all-in-one.jar` you just downloaded
    - Meteor Client
    - AnarchyMod
-   - Baritone, if you have one
+   - Baritone, if you have one (the bot no longer needs it)
 
    Do **not** also add a separate VolytraFly jar. It is already inside the all-in-one jar, and having it
    twice stops the game from starting.
@@ -262,7 +261,7 @@ The bot writes to your chat (only you can see it). These are the ones to know:
 | You see | It means |
 | --- | --- |
 | `startup checks passed` | Everything it needs is there. It's about to start. |
-| `check: ...` | A warning. The bot still runs, but have a look (e.g. "Baritone is not installed"). |
+| `check: ...` | A warning. The bot still runs, but have a look (e.g. "auto-reconnect module is off"). |
 | `MISSING: ...` then `Not starting: ...` | Something important is missing. Fix what it says and turn the bot on again. |
 | `airborne - VolytraFly Autohighway armed` | It has taken off and is flying the highway. |
 | `update ok` | kitbot1 got your progress update. |

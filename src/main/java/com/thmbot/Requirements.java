@@ -1,6 +1,5 @@
 package com.thmbot;
 
-import meteordevelopment.meteorclient.pathing.PathManagers;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
@@ -183,12 +182,6 @@ public final class Requirements {
             Module reconnect = Modules.get().get("auto-reconnect");
             if (reconnect != null && !reconnect.isActive())
                 warn.add("autostart-on-reconnect=true but Meteor's auto-reconnect module is off, so after a kick nothing rejoins the server (turn it on in the Misc category)");
-        }
-        if (Cfg.portalsEnabled) {
-            String pm;
-            try { pm = PathManagers.get().getName(); } catch (Throwable t) { pm = null; }
-            if (pm == null || pm.toLowerCase(Locale.ROOT).contains("nop"))
-                warn.add("Baritone is not installed: for the spawn portals the bot will just walk straight at them (spawn-portals=false turns this off)");
         }
         boolean anarchy = false;
         for (ModContainer c : FabricLoader.getInstance().getAllMods()) {
