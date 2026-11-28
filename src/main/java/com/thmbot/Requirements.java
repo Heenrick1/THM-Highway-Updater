@@ -59,8 +59,9 @@ public final class Requirements {
             warn.add("thm-bot.properties is from an older version (missing: " + String.join(", ", Cfg.missingKeys)
                 + "). Defaults are used. Delete the file once to get the new settings written into it.");
 
-        if (Cfg.highway != null && !Cfg.isAuto() && !DIR_NAMES.contains(Cfg.highway.toUpperCase(Locale.ROOT)))
-            err.add("highway=" + Cfg.highway + " is not a highway. Use N S E W NE NW SE SW or auto");
+        if (Cfg.highway != null && !Cfg.isAuto() && Highway.parse(Cfg.highway) == null)
+            err.add("highway=" + Cfg.highway + " is not a highway. Use N S E W NE NW SE SW, " + Cfg.gotoDugPrefix
+                + " in front for a dug one (e.g. " + Cfg.gotoDugPrefix + "NE), or auto");
         optionalBool(err, "dug", Cfg.dug);
         optionalBool(err, "obsidian", Cfg.obsidian);
         optionalBool(err, "flip-east-west", Cfg.flipEastWest);

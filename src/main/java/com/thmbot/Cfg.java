@@ -39,6 +39,10 @@ public final class Cfg {
 
     // which highway (null = the line was left empty: use the built-in default)
     public static String highway, dug, obsidian, flipEastWest, sendGoto, kitbot;
+    /** How kitbot's goto command is written: "$goto NE" for a paved highway, "$goto dugNE" for a dug one. */
+    public static String gotoCommand = "$goto", gotoDugPrefix = "dug";
+    /** Switch to the highway in any "$goto ..." to the kitbot that shows up in chat (e.g. typed by hand). */
+    public static boolean followGotoInChat = true;
 
     // chat / tpa
     public static List<String> tpaAllow = new ArrayList<>();
@@ -152,8 +156,11 @@ public final class Cfg {
         # working on (see auto-order below). The highway= line is then only a backup, used if the API cannot
         # be reached. false = always fly the highway= line below.
         ask-api-at-start=true
-        # N S E W NE NW SE SW, or "auto" = always ask the THM API (no backup)
+        # The highway, written the same way as kitbot's $goto: NE = the paved NE highway, dugNE = the dug NE
+        # highway. Any of N S E W NE NW SE SW, with "dug" in front for a dug one. "auto" = always ask the
+        # THM API (no backup).
         highway=NE
+        # Old setting, still read: dug=true turns highway=NE into dugNE. Easier: write highway=dugNE.
         dug=false
         obsidian=true
         # The THM guide's cardinals (East -X) disagree with its diagonals (NE +X). false = vanilla (East +X).
@@ -161,6 +168,14 @@ public final class Cfg {
         # Send "/w kitbot1 $goto <highway>" first. Set false if you are already standing on the highway.
         send-goto=true
         kitbot=kitbot1
+        # How the goto command looks. The bot sends  <goto-command> <highway>  e.g. "$goto NE", or for a dug
+        # highway "$goto dugNE" (goto-dug-prefix is put in front of the direction). The SAME name also decides
+        # how the bot scans the road (paved or dug), so the two can never disagree.
+        goto-command=$goto
+        goto-dug-prefix=dug
+        # If a "$goto <highway>" to the kitbot shows up in chat (for example you typed /w kitbot1 $goto dugSE
+        # yourself), the bot switches to that highway and its type, and waits for kitbot's teleport.
+        follow-goto-in-chat=true
 
         # ── chat / tpa ──
         tpa-allow=kitbot1,LegionKits,LegionBackup
@@ -306,6 +321,9 @@ public final class Cfg {
         flipEastWest = optional("flip-east-west");
         sendGoto = optional("send-goto");
         kitbot = optional("kitbot");
+        gotoCommand = str("goto-command").isEmpty() ? "$goto" : str("goto-command");
+        gotoDugPrefix = str("goto-dug-prefix").isEmpty() ? "dug" : str("goto-dug-prefix");
+        followGotoInChat = bool("follow-goto-in-chat");
 
         tpaAllow = list("tpa-allow");
         chatDelayTicks = integer("chat-delay-ticks");
@@ -438,6 +456,17 @@ public final class Cfg {
             Files.writeString(f, text);
         } catch (IOException ignored) {}
         return pw;
+    }
+
+    /**
+     * The highway typed in highway= ("NE", "dugNE"...), or null when it is not a highway (or "auto").
+     * The old dug=true line still counts: it makes a plain "NE" into dugNE.
+     */
+    public static Highway.Choice manualHighway() {
+        Highway.Choice c = Highway.parse(highway != null ? highway : "NE");
+        if (c == null) return null;
+        if (!c.dug() && dug != null && Boolean.parseBoolean(dug)) c = new Highway.Choice(c.dir(), true);
+        return c;
     }
 
     public static boolean isAuto() {

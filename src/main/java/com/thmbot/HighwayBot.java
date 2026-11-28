@@ -124,16 +124,14 @@ public class HighwayBot extends Module {
 
         Highway h = null;
         if (!Cfg.isAuto()) {
-            try {
-                Highway.Dir dir = Cfg.highway != null ? Highway.Dir.valueOf(Cfg.highway.toUpperCase()) : Highway.Dir.NE;
-                boolean dug = Cfg.dug != null ? Boolean.parseBoolean(Cfg.dug) : false;
-                boolean obi = Cfg.obsidian != null ? Boolean.parseBoolean(Cfg.obsidian) : true;
-                h = new Highway(dir, dug, obi, flip);
-            } catch (IllegalArgumentException e) {
+            // "NE" = paved, "dugNE" = dug: the same name is sent with $goto, so goto and scanning always agree
+            Highway.Choice c = Cfg.manualHighway();
+            if (c == null) {
                 error("Bad highway name in thm-bot.properties: " + Cfg.highway);
                 toggle();
                 return;
             }
+            h = new Highway(c.dir(), c.dug(), manualObsidian(), flip);
         }
 
         if (Cfg.pickAtStart()) {
@@ -146,6 +144,10 @@ public class HighwayBot extends Module {
             return;
         }
         beginHighway(h, doGoto);
+    }
+
+    private static boolean manualObsidian() {
+        return Cfg.obsidian != null ? Boolean.parseBoolean(Cfg.obsidian) : true;
     }
 
     /**
@@ -346,6 +348,7 @@ public class HighwayBot extends Module {
     @EventHandler
     private void onMessage(ReceiveMessageEvent event) {
         String line = event.getMessage().getString();
+        if (followGoto(line)) return;
         for (Pattern p : TPA_PATTERNS) {
             Matcher m = p.matcher(line);
             if (!m.find()) continue;
@@ -362,6 +365,49 @@ public class HighwayBot extends Module {
         if ((low.contains("teleport") || low.contains("tpa")) && !low.startsWith("<")) {
             log("unmatched teleport line (add a pattern if it was a request): " + line);
         }
+    }
+
+    /**
+     * Someone (usually you, by hand) sent "$goto dugSE" to the kitbot and the server showed it in chat:
+     * take over that highway and its type (dug or paved) and wait for kitbot's teleport.
+     * Our own $goto shows up here too; it names the highway we already fly, so nothing changes.
+     * Public chat ("<name> ...") is ignored, so other players cannot steer the bot.
+     * @return true when the line was a $goto that switched the highway
+     */
+    private boolean followGoto(String line) {
+        if (!Cfg.followGotoInChat || hw == null && state != State.PICKING) return false;
+        if (line.startsWith("<") || !line.toLowerCase(Locale.ROOT).contains(kitbot.toLowerCase(Locale.ROOT))) return false;
+        Matcher m = gotoPattern().matcher(line);
+        if (!m.find()) return false;
+        Highway.Choice c = Highway.parse(m.group(1));
+        if (c == null) return false;
+        if (hw != null && hw.dir == c.dir() && hw.dug == c.dug()) return false; // the highway we already do
+        if (state == State.RESUPPLY || state == State.DONE) {
+            log("saw \"" + m.group().trim() + "\" in chat, but the bot is busy restocking elytras - ignoring it");
+            return false;
+        }
+        log("saw \"" + m.group().trim() + "\" in chat - switching to " + c + " (" + (c.dug() ? "dug" : "paved") + ")");
+        if (state == State.FLYING || state == State.TAKEOFF || state == State.LANDING) {
+            mc.options.keyJump.setDown(false);
+            disarmFlight();
+        }
+        pickFuture = null;
+        pickRetryAt = 0;
+        boolean obi = c.dug() ? false : hw != null && !hw.dug ? hw.obsidian : manualObsidian();
+        beginHighway(new Highway(c.dir(), c.dug(), obi, flip), true);
+        // the $goto was already sent: just wait for kitbot's tpa (after 60 s the bot sends it again itself)
+        gotoTries = 1;
+        armTpaWait(List.of(kitbot));
+        gotoWaiting = true;
+        gotoDeadline = tick + 20 * 60;
+        return true;
+    }
+
+    /** Finds "$goto NE" / "$goto dugNE" (any case) and captures the highway name. */
+    private static Pattern gotoPattern() {
+        String prefix = Cfg.gotoDugPrefix.isBlank() ? "dug" : Cfg.gotoDugPrefix.trim();
+        return Pattern.compile(Pattern.quote(Cfg.gotoCommand.trim()) + "\\s+((?:" + Pattern.quote(prefix)
+            + ")?\\s*(?:NE|NW|SE|SW|N|S|E|W))\\b", Pattern.CASE_INSENSITIVE);
     }
 
     private void pumpChat() {
@@ -407,9 +453,9 @@ public class HighwayBot extends Module {
         if (!gotoWaiting) {
             if (gotoTries >= 3) { fatal("kitbot never answered $goto"); return; }
             gotoTries++;
-            log("$goto " + hw.name() + " (attempt " + gotoTries + "/3)");
+            log(Cfg.gotoCommand + " " + hw.name() + " (attempt " + gotoTries + "/3)");
             armTpaWait(List.of(kitbot));
-            queueChat("/w " + kitbot + " $goto " + hw.name());
+            queueChat("/w " + kitbot + " " + Cfg.gotoCommand + " " + hw.name());
             gotoWaiting = true;
             gotoDeadline = tick + 20 * 60;
         } else if (pollTpa()) {

@@ -18,7 +18,6 @@ import meteordevelopment.meteorclient.utils.render.color.Color;
 import net.minecraft.client.gui.screens.Screen;
 
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.function.Function;
@@ -30,8 +29,34 @@ import java.util.function.Function;
  * file-only.
  */
 public class ThmBotTab extends Tab {
-    /** Highway choices: the 8 highways, or AUTO = always ask the THM API (no backup). */
-    public enum HighwayChoice { N, NE, E, SE, S, SW, W, NW, AUTO }
+    /**
+     * Highway choices, named like kitbot's $goto: the 8 paved highways (NE...), the 8 dug ones (dugNE...),
+     * or AUTO = always ask the THM API (no backup).
+     */
+    public enum HighwayChoice {
+        N, NE, E, SE, S, SW, W, NW,
+        DUG_N, DUG_NE, DUG_E, DUG_SE, DUG_S, DUG_SW, DUG_W, DUG_NW,
+        AUTO;
+
+        /** What goes in highway= (and after $goto): "NE", "dugNE" or "auto". */
+        public String fileName() {
+            if (this == AUTO) return "auto";
+            boolean dug = name().startsWith("DUG_");
+            return Highway.name(Highway.Dir.valueOf(dug ? name().substring(4) : name()), dug);
+        }
+
+        @Override public String toString() { return fileName(); }
+
+        static HighwayChoice of(String text, boolean oldDugSetting) {
+            if (text.trim().equalsIgnoreCase("auto")) return AUTO;
+            Highway.Choice c = Highway.parse(text);
+            if (c == null) return null;
+            return valueOf((c.dug() || oldDugSetting ? "DUG_" : "") + c.dir().name());
+        }
+    }
+
+    /** The old dug=true line from the file: shown as the dug highway, and cleared when the highway is saved. */
+    private boolean oldDugSetting;
 
     private final Settings settings = new Settings();
     /** Every setting shown in the tab, with its key in the file and how its value is written there. */
@@ -78,18 +103,18 @@ public class ThmBotTab extends Tab {
             "When the bot starts, ask the THM website for an unfinished highway nobody is on. The highway below is only used if the website cannot be reached.", true);
         Setting<HighwayChoice> highway = hw.add(new EnumSetting.Builder<HighwayChoice>()
             .name("highway")
-            .description("The highway to fly (or the backup if asking THM is on). AUTO = always ask THM, no backup.")
+            .description("The highway to fly (or the backup if asking THM is on), written like kitbot's $goto: NE = paved NE, dugNE = dug NE. The bot sends \"$goto\" with exactly this name and scans the road as paved or dug to match. auto = always ask THM, no backup.")
             .defaultValue(HighwayChoice.NE)
             .build());
-        entries.put("highway", new Entry<>(highway, s -> HighwayChoice.valueOf(s.trim().toUpperCase(Locale.ROOT)),
-            c -> c == HighwayChoice.AUTO ? "auto" : c.name()));
-        bool(hw, "dug", "Dug highway", "The highway is a dug one instead of a paved one.", false);
-        bool(hw, "obsidian", "Obsidian in the middle", "The paved highway has 3 obsidian in the middle (most do).", true);
+        entries.put("highway", new Entry<>(highway, s -> HighwayChoice.of(s, oldDugSetting), HighwayChoice::fileName));
+        bool(hw, "obsidian", "Obsidian in the middle", "The paved highway has 3 obsidian in the middle (most do). Not used for dug highways.", true);
         bool(hw, "auto-next", "Go on to the next highway", "After finishing a highway, ask THM for the next unfinished one and fly that too.", true);
         integer(hw, "highway-cooldown-minutes", "Wait before same highway again",
             "Minutes to stay away from a highway after it was updated (by this bot, or someone else THM shows working on it). 0 = off.", 60, 0, 1440);
         bool(hw, "send-goto", "Ask kitbot to take me there", "Start by sending \"/w <kitbot> $goto <highway>\". Turn off if you already stand on the highway.", true);
         string(hw, "kitbot", "Kitbot name", "Name of the bot that answers $goto and $update.", "kitbot1");
+        bool(hw, "follow-goto-in-chat", "Follow $goto from chat",
+            "If you send kitbot a $goto yourself (e.g. /w kitbot1 $goto dugSE), the bot switches to that highway and its type (dug or paved) and waits for the teleport.", true);
         bool(hw, "flip-east-west", "Flip east and west", "Treat East as -X and West as +X (how the THM guide words the straight highways). Off = normal Minecraft directions.", false);
 
         SettingGroup friends = settings.createGroup("Kit bots and teleports");
@@ -135,6 +160,7 @@ public class ThmBotTab extends Tab {
 
     private void loadFromFile() {
         Properties p = Cfg.readForEditing();
+        oldDugSetting = Boolean.parseBoolean(p.getProperty("dug", "false").trim());
         opened.clear();
         for (Map.Entry<String, Entry<?>> e : entries.entrySet()) {
             e.getValue().load(p.getProperty(e.getKey(), ""));
@@ -149,6 +175,8 @@ public class ThmBotTab extends Tab {
             if (!now.equals(opened.get(e.getKey()))) changed.put(e.getKey(), now);
         }
         if (changed.isEmpty()) return;
+        // the highway name now says dug or paved by itself, so the old dug=true line must not add "dug" again
+        if (changed.containsKey("highway") && oldDugSetting) changed.put("dug", "false");
         String err = Cfg.writeValues(changed);
         if (err != null) ThmBotAddon.LOG.warn("THM Bot tab: could not save settings ({})", err);
         else ThmBotAddon.LOG.info("THM Bot tab: saved {}", changed.keySet());
@@ -156,6 +184,7 @@ public class ThmBotTab extends Tab {
         else {
             ChatUtils.info("THM Bot: saved %d setting(s). They are used the next time the bot starts.", changed.size());
             opened.putAll(changed);
+            if (changed.containsKey("dug")) oldDugSetting = false;
         }
     }
 
