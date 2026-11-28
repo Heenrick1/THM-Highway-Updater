@@ -4,8 +4,9 @@
 
 You stand at a highway in the Nether, switch the bot on, and it takes it from there. It flies the
 highway with an elytra, keeps you on course, tells THM's `kitbot1` how far you got, gets you new elytras
-when yours wear out, and saves the chunks around any broken bits of highway it passes. When one highway is
-done it can pick the next unfinished one by itself.
+when yours wear out, and saves the chunks around any broken bits of highway it passes. When it starts, it
+asks THM's website which highway still needs doing and nobody is on, and when one is done it picks the next
+one the same way. If you get kicked or the server restarts, it turns itself back on after you rejoin.
 
 > **Heads up:** this is version 0.1.0 and it has not been tried on the real server yet. Some things
 > (like the exact wording of chat messages) are educated guesses. If you are one of the first people to
@@ -26,7 +27,10 @@ It does **not** dig or pave highways. It only flies them and keeps track.
 - **Cleans your inventory** every 5 seconds. It throws away broken elytras and anything that isn't on your
   "keep" list.
 - **Saves chunks around problems** like holes, lava, stray blocks or missing railings, so they can be fixed.
-- **Picks the next highway** that isn't finished and has nobody working on it, using THM's website.
+- **Picks which highway to fly** (when it starts, and again after each one) that isn't finished and has
+  nobody working on it, using THM's website.
+- **Turns itself back on after a reconnect.** If the connection drops while it's running, it starts again
+  by itself once you're back on the server.
 - **Logs in for you** on cracked accounts (`/register` and `/login`) and walks through the spawn lobby
   portals.
 
@@ -82,10 +86,12 @@ The ones you'll most likely change:
 
 | Setting | What it does |
 | --- | --- |
-| `highway=NE` | Which highway to fly: `N S E W NE NW SE SW`, or `auto` to let the bot pick one. |
+| `ask-api-at-start=true` | When the bot starts, it asks THM's website which highway to do (the first unfinished one nobody is working on). Set `false` to always fly the `highway=` one yourself. |
+| `highway=NE` | Your own highway: `N S E W NE NW SE SW`. With `ask-api-at-start=true` this is only a **backup**, flown if THM's website can't be reached. `auto` = always ask the website, no backup. |
 | `dug=false` | Set to `true` for a dug highway instead of a paved one. |
 | `login-password=` | Your server password. Leave it empty and the bot makes one and writes it here. Keep it safe! |
 | `autostart=true` | The bot switches on by itself about 15 seconds after you join. Set `false` to start it yourself. |
+| `autostart-on-reconnect=true` | If you get disconnected while the bot is running, it switches itself back on after you rejoin. Set `false` to turn this off. (See "Reconnecting" below.) |
 | `auto-next=true` | When a highway is done, go to the next unfinished one. Set `false` to stop after one. |
 | `kit-bots=LegionKits` | Who to ask for elytras when you run out. |
 | `keep-items=...` | Items the bot will **not** throw away. Shulker boxes and pickaxes are always kept. |
@@ -106,6 +112,38 @@ settings get added to it.
    With `autostart=true` you don't need to do this, it turns on by itself.
 4. **To stop it**, do the same thing again (click it, or type `.toggle thm-highway-bot`).
 
+### Which highway it picks
+
+With `ask-api-at-start=true` (the default) you don't need to choose a highway. When the bot turns on, it
+looks at THM's website, goes through the highways in the order of `auto-order` (paved ones first, then dug
+ones, see `auto-modes`) and takes the first one that is **not finished** and has **nobody working on it**.
+Then it asks kitbot1 to bring you there with `$goto`. In chat you'll see `pick: ...` lines for each highway
+it looked at, then `next highway: ...`.
+
+- If the website can't be reached (it tries 3 times, 30 seconds apart), it flies your `highway=` instead
+  and says so in chat.
+- If every highway is finished or taken, it stops and says `done: no incomplete highway without workers left`.
+- Want to fly one particular highway? Set `ask-api-at-start=false` and put it in `highway=`.
+
+### Reconnecting
+
+With `autostart-on-reconnect=true` (the default), if you get kicked, the server restarts or your internet
+drops **while the bot is running**, the bot switches itself back on after you're back on the server. It
+logs in, walks through the spawn portals and asks THM's website for a highway again, just like the first
+time.
+
+The bot doesn't rejoin the server by itself. Meteor has a module for that:
+
+1. Press **Right Shift** to open Meteor's menu.
+2. Look under **Misc** and click **Auto Reconnect** so it turns on (it stays on next time too).
+
+If it's off, the bot's startup checks remind you with a `check:` line.
+
+The bot does **not** restart after it stopped on purpose (it finished, or hit a problem and printed
+`FATAL:`), or after you switched it off yourself.
+Leaving the server yourself (Esc > Disconnect) while the bot is running counts as a disconnect too, so
+switch the bot off first if you don't want it to start again next time you join.
+
 ### What the chat messages mean
 
 The bot writes to your chat (only you can see it). These are the ones to know:
@@ -120,7 +158,9 @@ The bot writes to your chat (only you can see it). These are the ones to know:
 | `tp request from kitbot1 -> /tpy` | It accepted a teleport request for you. |
 | `saved 3x3 chunks -> ...` | It found a problem on the highway and saved the area. |
 | `tossing ...` | It threw away an item that isn't on your keep list. |
-| `next highway: ...` | It finished one and picked the next. |
+| `asking the THM API ...` | It's asking THM's website which highway to do. |
+| `next highway: ...` | It picked a highway from THM's website. |
+| `reconnected - turning the bot back on ...` | You got disconnected while it was running; it's starting again. |
 | `done: ...` | It has stopped. The message says why. |
 
 Everything in chat is also saved in `.minecraft/logs/latest.log`. Send that file if you need help.
@@ -166,11 +206,19 @@ crashes. Untested: get it working with a normal window first.
 
 ### How auto-pick works
 
-With `highway=auto`, or after a highway finishes while `auto-next=true`, the bot reads
+At start (`ask-api-at-start=true` or `highway=auto`), and after a highway finishes while `auto-next=true`, the bot reads
 https://api.highwaymen.cc (`/highway-lengths`, `/status`) and takes the first highway in `auto-order` /
 `auto-modes` that is not complete, has no live workers and hasn't been visited this session. "Complete" is
 a guess: pave = paved length, dug = mapped length, at `complete-fraction` of `full-length-*`. Compare the
-`pick:` chat lines with the real numbers and tune those settings.
+`pick:` chat lines with the real numbers and tune those settings. If the first pick fails after `api-retries`
+tries, a real `highway=` direction is flown as a backup; `highway=auto` has no backup and stops.
+
+### How reconnect autostart works
+
+`Autostart` remembers on `GameLeftEvent` whether the bot was running (or about to start) and switches it
+off. On the next `GameJoinedEvent` it arms again if `autostart-on-reconnect=true` (the first join of a game
+session uses `autostart` instead). `HighwayBot.finishRun` calls `Autostart.stoppedOnPurpose()` before it
+disconnects, so a finished or fatal run is not restarted in a loop by Meteor's auto-reconnect.
 
 ### Still unverified
 

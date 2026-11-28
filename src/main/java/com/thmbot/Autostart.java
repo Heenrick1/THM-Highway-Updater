@@ -18,9 +18,30 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
  * Login is driven by what the server says: a chat line asking to /register is answered with the register
  * command, one asking to /login with the login command. If the server never asks, the bot starts anyway
  * (premium accounts or already-authenticated sessions).
+ *
+ * Reconnects: the first join of a game session starts the bot when autostart=true. Every later join (after the
+ * connection dropped and something like Meteor's auto-reconnect rejoined) starts it again when
+ * autostart-on-reconnect=true, but only if the bot was running (or about to start) when the connection dropped.
+ * It is not restarted after it stopped on purpose (finished or fatal error) or was switched off by hand.
+ * A join on the same network connection (the spawn lobby portals moving us to another server behind the
+ * proxy) is not a reconnect: whatever was running or armed simply carries on.
  */
 public final class Autostart {
     private boolean armed, authed;
+    /** Has this game session joined a server before? (false = this is the first join after launching) */
+    private boolean joinedBefore;
+    /** Was the bot running, or about to start, when the last connection ended? */
+    private boolean resume;
+    /** The network connection of the last join, to tell a proxy server switch from a real reconnect. */
+    private Object lastConnection;
+    /** Set by HighwayBot right before it disconnects on purpose, so the next join does not restart it. */
+    private static volatile boolean stoppedOnPurpose;
+
+    /** Called by HighwayBot when it ends the run itself (finished, or a fatal error) and disconnects. */
+    public static void stoppedOnPurpose() {
+        stoppedOnPurpose = true;
+    }
+
     private int ticks, replyAt = -1, tries;
     private String pendingCmd;
     private final SpawnPortals portals = new SpawnPortals();
@@ -28,7 +49,19 @@ public final class Autostart {
     @EventHandler
     private void onJoin(GameJoinedEvent event) {
         Cfg.load();
-        armed = Cfg.autostart;
+        Object connection = mc.getConnection() != null ? mc.getConnection().getConnection() : null;
+        if (!joinedBefore) {
+            armed = Cfg.autostart;
+        } else if (connection != null && connection == lastConnection) {
+            armed = armed || resume; // same connection, other server (spawn lobby portal): carry on
+        } else {
+            armed = Cfg.autostartOnReconnect && resume;
+            if (armed) ChatUtils.info("[THM Bot] reconnected - turning the bot back on in a few seconds (autostart-on-reconnect)");
+        }
+        joinedBefore = true;
+        lastConnection = connection;
+        resume = false;
+        stoppedOnPurpose = false;
         authed = !Cfg.autoLogin;
         ticks = 0;
         replyAt = -1;
@@ -39,6 +72,11 @@ public final class Autostart {
 
     @EventHandler
     private void onLeft(GameLeftEvent event) {
+        HighwayBot bot = Modules.get().get(HighwayBot.class);
+        boolean running = bot != null && bot.isActive();
+        resume = !stoppedOnPurpose && (running || armed);
+        // a run cannot carry on after a disconnect (new world, new position): switch it off so it starts clean
+        if (running) bot.toggle();
         armed = false;
         pendingCmd = null;
     }

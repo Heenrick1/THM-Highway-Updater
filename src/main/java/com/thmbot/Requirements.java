@@ -67,13 +67,14 @@ public final class Requirements {
         optionalBool(err, "send-goto", Cfg.sendGoto);
 
         boolean sendGoto = Cfg.sendGoto == null || Boolean.parseBoolean(Cfg.sendGoto);
-        if ((sendGoto || Cfg.isAuto() || Cfg.autoNext) && Cfg.kitbot != null && Cfg.kitbot.isBlank())
+        if ((sendGoto || Cfg.pickAtStart() || Cfg.autoNext) && Cfg.kitbot != null && Cfg.kitbot.isBlank())
             err.add("kitbot= is empty but the bot needs it for $goto / $update");
 
-        if (Cfg.isAuto() || Cfg.autoNext) {
+        if (Cfg.isAuto() || Cfg.autoNext || Cfg.askApiAtStart) {
             if (Cfg.apiUrl.isEmpty()) {
                 if (Cfg.isAuto()) err.add("highway=auto needs api-url (the THM API address)");
-                else warn.add("auto-next=true but api-url is empty: the bot will stop after one highway");
+                else warn.add("api-url is empty: the bot cannot ask the THM API, so it flies highway=" + Cfg.highway
+                    + (Cfg.autoNext ? " and stops after it" : ""));
             }
             if (Cfg.autoModes.isEmpty()) err.add("auto-modes is empty (use pave,dug)");
             for (String m : Cfg.autoModes)
@@ -168,6 +169,11 @@ public final class Requirements {
 
     // ── other mods ──────────────────────────────────────────────────────────
     private static void checkMods(List<String> warn) {
+        if (Cfg.autostartOnReconnect) {
+            Module reconnect = Modules.get().get("auto-reconnect");
+            if (reconnect != null && !reconnect.isActive())
+                warn.add("autostart-on-reconnect=true but Meteor's auto-reconnect module is off, so after a kick nothing rejoins the server (turn it on in the Misc category)");
+        }
         if (Cfg.portalsEnabled) {
             String pm;
             try { pm = PathManagers.get().getName(); } catch (Throwable t) { pm = null; }
