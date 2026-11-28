@@ -78,6 +78,17 @@ It does **not** dig or pave highways. It only flies them and keeps track.
 The bot logs in for you on cracked (non-premium) accounts. It reads your password from its settings file
 and types `/login` (or `/register`) when the server asks.
 
+**The easy way (in the game):**
+
+1. Start Minecraft and press **Right Shift** to open Meteor's menu.
+2. Click the **THM Bot** tab at the top of the menu.
+3. Under **Server login**, click the **password** box and type your password. It shows as stars (`****`)
+   so nobody can read it on your screen.
+4. Make sure **auto-login** is ticked.
+5. Press **Escape** to close the menu. That saves it into the settings file for you.
+
+**Or by hand, in the settings file:**
+
 1. Start Minecraft once with the bot installed, then close it. This creates the settings file.
 2. Press `Win + R`, type `%appdata%\.minecraft\meteor-client` and press Enter.
 3. Right click `thm-bot.properties` > **Open with** > **Notepad**.
@@ -94,7 +105,8 @@ and types `/login` (or `/register`) when the server asks.
 **New account?** Leave `login-password=` empty. The bot makes a password, registers with it, and writes
 it into that line so you can look it up later.
 
-Don't put a backslash `\` in the password, because the file treats it as a special character.
+If you edit the file by hand, don't put a backslash `\` in the password, because the file treats it as a
+special character (typing it in the THM Bot tab is fine, the tab handles it).
 
 > **Never share `thm-bot.properties` with anyone.** Your password is in it. If you need help, send
 > `.minecraft/logs/latest.log` instead.
