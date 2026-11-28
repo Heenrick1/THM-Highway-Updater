@@ -7,21 +7,15 @@ all-in-one jar, never both.
 
 ## What's new
 
-- **Paved or dug comes from `$goto`.** The highway names now work like kitbot1's: `NE` is the paved NE
-  highway and `dugNE` is the dug one. Pick one of the 16 in the THM Bot tab (or write it in `highway=`). The
-  bot sends `$goto` with that name and checks the road as paved or dug to match. The old `dug=true` setting
-  still works, but you don't need it any more.
-- **You can steer it with `$goto`.** While the bot runs, type for example `/w kitbot1 $goto dugSE`. The bot
-  switches to that highway and waits for kitbot1's teleport. Other players' public chat is ignored.
-- **One hour between visits.** After a highway is updated (by you, or by another worker THM shows on it) the
-  bot leaves it alone for 60 minutes (`highway-cooldown-minutes` in the tab). If every free highway was
-  updated recently, it waits instead of flying one again.
-- **Spawn portals fixed.** The bot now walks all the way into each spawn-lobby portal instead of stopping
-  next to it. If it picks the wrong portal, you can type where your portals are in the tab
-  (**Portal positions**, as `x y z`, separated by `;`).
-- **Better railing checks.** On paved highways the bot also checks that the space above the railings is
-  clear, and reports blocks sitting on top of them.
-- **Quit Game closes right away.** The game no longer hangs for about 15 seconds after you press Quit Game.
+- **Crash fixed.** v0.1.2 could freeze and crash the game (and flood the launcher log) when kitbot whispered
+  "please wait to teleport". The bot was reacting to its own chat notes over and over. It now ignores
+  everything it or Meteor prints in chat, and its debug notes go to the log file instead of chat.
+- **New spawn-lobby walk.** The bot no longer uses Baritone in the lobby. It turns to face the nearest portal
+  and walks straight in, once for each of the 2 portals (`portal-count` in the tab).
+- **Lobby walk only after a real disconnect.** If you get kicked or disconnect, the bot walks through the
+  lobby portals again from the first one. A normal server switch inside 6b6t does not restart the walk.
+- **Whispers are safe.** A player whispering you can no longer trick the bot into accepting a teleport or
+  typing a login command.
 
 Minecraft 26.3, Fabric Loader 0.19.5, Java 25. Not tested in the real game yet: follow TESTING.md in the
 repo.
