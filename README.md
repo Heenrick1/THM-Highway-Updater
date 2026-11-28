@@ -28,6 +28,11 @@ Fabric API is not required by AnarchyMod; add it only if Meteor asks for it.
 
 ## Get the jar
 
+**Easiest:** open the repo on GitHub, click **Releases** on the right side, and download the file ending
+in `-all-in-one.jar` from the newest release. That one jar has the bot and VolytraFly inside.
+
+**Newest build (may be newer than the release):**
+
 1. Open the repo on GitHub and click the **Actions** tab.
 2. Click the newest **Build** run with a green tick (it runs on every push; you can also start one with
    **Run workflow**).
@@ -42,6 +47,22 @@ The jar ends up in `build/libs/THM-Highway-Bot-0.1.0.jar`.
 
 Put these jars in your `.minecraft/mods` folder: Meteor Client, the THM Highway Bot jar, VolytraFly
 (skip this one if you use the all-in-one jar, or Fabric will complain about a duplicate mod), and AnarchyMod.
+
+## Startup checks
+
+When the bot is turned on it first checks that it has what it needs: VolytraFly and the settings it
+uses, a valid settings file, an elytra, fireworks, and (if used) Baritone and AnarchyMod. Problems are
+printed in chat: `check:` lines are warnings, `MISSING:` lines stop the bot from starting. See the table
+in [TESTING.md](TESTING.md).
+
+## Making a release
+
+1. On GitHub, click **Actions**, then **Build** in the list on the left.
+2. Click **Run workflow** (on the right), type a version such as `v0.1.0` into the box, and click the green
+   **Run workflow** button.
+3. When the run is green, the release with the jars attached is on the **Releases** page.
+
+Each version can be released once; for a new one use a new number (`v0.1.1`, `v0.2.0`...).
 
 ## Configure
 

@@ -3,6 +3,11 @@ name: Build
 on:
   push:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'To publish a release, type a version like v0.1.0 (leave empty for a normal build)'
+        required: false
+        default: ''
 
 jobs:
   thm-bot:
@@ -77,3 +82,43 @@ jobs:
         with:
           name: THM-Highway-Bot-All-In-One
           path: out/*.jar
+
+  release:
+    name: Publish GitHub release
+    # runs when a tag like v0.1.0 is pushed, or when "Run workflow" is given a release version
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_version != '')
+    needs: [all-in-one]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: THM-Highway-Bot-All-In-One
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: THM-Highway-Bot
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: VolytraFly
+          path: dist
+      - name: List files
+        run: ls -la dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_version || github.ref_name }}
+          name: THM Highway Bot ${{ inputs.release_version || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          files: dist/*.jar
+          body: |
+            **Which file do I download?** Take the one ending in `-all-in-one.jar`. It has the bot and
+            VolytraFly inside, so you only need that one jar (plus Meteor Client and AnarchyMod) in
+            `.minecraft/mods`.
+
+            The other two jars are the bot on its own and VolytraFly on its own. Use them together
+            instead of the all-in-one jar, never both.
+
+            Minecraft 26.3, Fabric Loader 0.19.5, Java 25. Not tested in the real game yet: follow
+            TESTING.md in the repo.

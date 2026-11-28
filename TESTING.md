@@ -61,6 +61,15 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
 - [ ] Go to the start of the highway in the Nether yourself, with elytras and fireworks in your inventory.
 - [ ] Turn the bot on: press Right Shift, find **THM Highway Bot** under Movement, and click it (or type
       `.toggle thm-highway-bot` in chat).
+- [ ] **Startup checks.** Right after you turn it on, the bot checks that it has everything it needs and
+      prints the result in chat:
+  - `startup checks passed` means all is fine. Lines starting with `check:` above it are **warnings**: the
+    bot still starts, but read them (for example "no firework rockets in your inventory").
+  - Lines starting with `MISSING:` are **errors**. The bot then prints `Not starting: ...` and turns itself
+    off. Fix what the line says (see the table below), then turn the bot on again.
+  - [ ] Try it once on purpose: take all elytras out of your inventory, set `kit-bots=` (empty) in the
+        settings file, and turn the bot on. It should say `MISSING: no usable elytra ...` and not start.
+        Put everything back afterwards.
 - [ ] The bot should print a line like `NE: direction (1,-1) ...` and then a position line
       `at x=... y=... z=... | progress ..., ... off the axis`.
 - [ ] It should take off and print `airborne - VolytraFly Autohighway armed`.
@@ -70,6 +79,24 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
       `.minecraft/meteor-client/thm-bot/chunks/`.
 - [ ] Every 5 seconds it should throw away items that are not in `keep-items` (you will see `tossing ...`).
 - [ ] To stop the bot at any time, click it again in the Meteor menu or type `.toggle thm-highway-bot`.
+
+### What the startup checks look at
+
+| Check | If it fails |
+| --- | --- |
+| VolytraFly is installed | Error. Put the VolytraFly jar in `mods`, or use the all-in-one jar. |
+| VolytraFly has the settings the bot uses (guess **B** below) | Error for the one that makes it fly, warning for the rest. |
+| Settings file values: numbers are numbers, true/false is true or false, `highway=` is a real highway, `auto-order` / `auto-modes` are valid | Error, with the line that is wrong. |
+| Unknown lines in the settings file (typos) | Warning, the line is ignored. |
+| Settings file from an older version | Warning: delete the file once so the new settings get written. |
+| `keep-items` contains `elytra` | Error (otherwise the bot throws its spares away). Wrong item names are warnings. |
+| A usable elytra, worn or in your inventory | Error if `kit-bots` is empty too, otherwise a warning (the bot will try to get some). |
+| Firework rockets in your inventory | Warning. |
+| Baritone installed (only when `spawn-portals=true`) | Warning: the bot walks straight at the portal instead. |
+| AnarchyMod installed (only on 6b6t) | Warning. |
+
+Minecraft, Java and Meteor Client versions are not in this list: if one of those is wrong, Fabric already
+stops the game from starting and tells you which one.
 
 When that all works, turn `send-goto`, `spawn-portals`, `auto-next` and `autostart` back to `true` one at a
 time and test again after each one.
