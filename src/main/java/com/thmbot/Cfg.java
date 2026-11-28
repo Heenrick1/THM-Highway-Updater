@@ -19,7 +19,6 @@ public final class Cfg {
     public static boolean autostart, autostartOnReconnect;
     public static String loginPassword = "";
     public static boolean autoLogin;
-    public static String registerCommand = "/register %s %s";
     public static String loginCommand = "/login %s";
     public static int authReplyDelayTicks, authMaxTries;
     public static int joinWaitTicks;
@@ -103,12 +102,11 @@ public final class Cfg {
         # "auto-reconnect" module (Misc category). It does NOT restart after the bot stopped on purpose
         # (finished, or a fatal error), or after you switched it off yourself.
         autostart-on-reconnect=true
-        # Cracked (offline-mode) login. The bot reads the server's chat: when it is asked to /register it
-        # registers, when asked to /login it logs in. Leave the password empty and the bot makes a random one
-        # and saves it here (keep it: the server remembers it for this username).
+        # Cracked (offline-mode) login. When the server asks you to /login, the bot logs in with the password
+        # below. It never registers for you: on a new account, type /register yourself once, then put that
+        # same password here. With auto-login=true the password must not be empty.
         auto-login=true
         login-password=
-        register-command=/register %s %s
         login-command=/login %s
         auth-reply-delay-ticks=20
         auth-max-tries=3
@@ -253,6 +251,9 @@ public final class Cfg {
         return MeteorClient.FOLDER.toPath().resolve("thm-bot.properties");
     }
 
+    /** Settings older versions wrote that are no longer used: ignored quietly instead of called a typo. */
+    private static final java.util.Set<String> RETIRED_KEYS = java.util.Set.of("register-command");
+
     public static void load() {
         problems.clear();
         unknownKeys.clear();
@@ -271,18 +272,16 @@ public final class Cfg {
         }
         Properties d = new Properties();
         try { d.load(new java.io.StringReader(DEFAULTS)); } catch (IOException ignored) {}
-        for (String k : p.stringPropertyNames()) if (!d.containsKey(k)) unknownKeys.add(k);
+        for (String k : p.stringPropertyNames()) if (!d.containsKey(k) && !RETIRED_KEYS.contains(k)) unknownKeys.add(k);
         for (String k : d.stringPropertyNames()) if (!p.containsKey(k)) { missingKeys.add(k); p.setProperty(k, d.getProperty(k)); }
 
         autostart = bool("autostart");
         autostartOnReconnect = bool("autostart-on-reconnect");
         autoLogin = bool("auto-login");
         loginPassword = str("login-password");
-        registerCommand = str("register-command");
         loginCommand = str("login-command");
         authReplyDelayTicks = integer("auth-reply-delay-ticks");
         authMaxTries = Math.max(1, integer("auth-max-tries"));
-        if (autoLogin && loginPassword.isEmpty()) loginPassword = generatePassword();
         joinWaitTicks = integer("join-wait-ticks");
         disconnectOnFinish = bool("disconnect-on-finish");
         quitGameOnFinish = bool("quit-game-on-finish");
@@ -435,23 +434,6 @@ public final class Cfg {
         } catch (IOException e) {
             return e.getMessage();
         }
-    }
-
-    /** Random password, written into the properties file so the same one is used next time. */
-    private static String generatePassword() {
-        String chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        java.security.SecureRandom r = new java.security.SecureRandom();
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 14; i++) sb.append(chars.charAt(r.nextInt(chars.length())));
-        String pw = sb.toString();
-        try {
-            Path f = file();
-            String text = Files.readString(f);
-            if (java.util.regex.Pattern.compile("(?m)^login-password=").matcher(text).find()) text = text.replaceFirst("(?m)^login-password=.*$", "login-password=" + pw);
-            else text += "\nlogin-password=" + pw + "\n";
-            Files.writeString(f, text);
-        } catch (IOException ignored) {}
-        return pw;
     }
 
     /**

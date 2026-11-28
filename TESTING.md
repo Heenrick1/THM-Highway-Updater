@@ -41,8 +41,11 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
 - [ ] Set **highway** to the one you will test on, for example `NE` for the paved NE highway or `dugNE`
       for the dug one (the same name kitbot's `$goto` uses). For a paved highway without obsidian turn off
       `obsidian`.
-- [ ] **password**: leave it empty and the bot creates one the first time. If your account is already
-      registered on the server, type your password there. It should show as stars (`****`), not letters.
+- [ ] **password**: type your server password. It should show as stars (`****`), not letters. The bot
+      never registers for you, so on a new account type `/register` yourself in chat once first.
+- [ ] Empty password check: clear the password box (keep **Auto login** ticked) and turn the bot on. It
+      should **not** start, and chat should say `MISSING: auto-login is on but your password is empty ...`.
+      Then type your password again.
 - [ ] Press **Escape** to close the menu. That saves the settings.
 - [ ] Check it worked: open the tab again. Your changes should still be there.
 - [ ] (Optional) Close the game and open `.minecraft/meteor-client/thm-bot.properties` with Notepad. The
@@ -54,8 +57,11 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`, which is handy
 ## 3. First run (with a window)
 
 - [ ] Start the game and join the server.
-- [ ] **Login:** watch chat. When the server asks you to `/register` or `/login`, the bot should answer by
-      itself within a couple of seconds.
+- [ ] **Login:** watch chat. When the server asks you to `/login`, the bot should answer by itself within a
+      couple of seconds.
+- [ ] **Register (new account only):** when the server asks you to `/register`, the bot should **not** type
+      anything. Chat should say "This account is not registered on the server yet ... Not starting.", and the
+      bot should not start flying. Register by hand, put the password in the THM Bot tab, and turn it on.
   - [ ] Did it log in? If not, screenshot the server's exact login message (see guess **A** below).
 - [ ] Go to the start of the highway in the Nether yourself, with elytras in your inventory (fireworks are not needed: VolytraFly flies without them).
 - [ ] Turn the bot on: press Right Shift, find **THM Highway Bot** under Movement, and click it (or type
@@ -147,8 +153,9 @@ These were written without seeing the real game. Please check each one and note 
 The bot recognises messages by their words, and the exact words on 6b6t are unknown.
 
 - [ ] **Login messages.** Screenshot the server's messages asking you to `/register` or `/login`, and the
-      message after a successful login. The bot looks for text containing `/register`, `/login`,
-      "successfully logged in", "successfully registered", "login successful" and similar.
+      message after a successful login. The bot answers lines containing `/login`, stops (without
+      registering) on lines that only mention `/register`, and treats "successfully logged in", "login
+      successful" and similar as logged in.
 - [ ] **Teleport (tpa) requests.** When kitbot1 or LegionKits sends you a teleport request, the bot should
       print `tp request from kitbot1 -> /tpy` and accept it.
   - If instead you see `unmatched teleport line (add a pattern if it was a request): ...`, copy that whole

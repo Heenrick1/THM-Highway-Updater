@@ -15,8 +15,9 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 /**
  * Headless support: logs in (cracked/offline-mode servers) and switches the bot on by itself after joining.
  *
- * Login is driven by what the server says: a chat line asking to /register is answered with the register
- * command, one asking to /login with the login command. If the server never asks, the bot starts anyway
+ * Login is driven by what the server says: a chat line asking to /login is answered with the login command
+ * and the user's own password. The bot never registers: when the server asks to /register (a new account),
+ * it tells the user to register by hand and does not start. If the server never asks, the bot starts anyway
  * (premium accounts or already-authenticated sessions).
  *
  * Reconnects: the first join of a game session starts the bot when autostart=true. Every later join (after the
@@ -28,6 +29,8 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
  */
 public final class Autostart {
     private boolean armed, authed;
+    /** Already told the user (this join) that they must register by hand / that the password is empty? */
+    private boolean registerWarned, passwordWarned;
     /** Has this game session joined a server before? (false = this is the first join after launching) */
     private boolean joinedBefore;
     /** Was the bot running, or about to start, when the last connection ended? */
@@ -71,6 +74,8 @@ public final class Autostart {
         ticks = 0;
         replyAt = -1;
         tries = 0;
+        registerWarned = false;
+        passwordWarned = false;
         pendingCmd = null;
         portals.onJoin(newConnection);
     }
@@ -109,9 +114,31 @@ public final class Autostart {
             }
         }
 
-        if (!Cfg.autoLogin || authed || Cfg.loginPassword.isEmpty()) return;
+        if (!Cfg.autoLogin || authed) return;
         // login prompts come from the server, never from players (public chat "<name> ..." or whispers)
         if (t.trim().startsWith("<") || ChatFilter.isWhisper(line)) return;
+
+        // asked to register only (a new account): the bot never registers by itself, so stop and tell the user
+        if (t.contains("/register") && !t.contains("/login")) {
+            if (!registerWarned) {
+                registerWarned = true;
+                ChatUtils.warning("[THM Bot] This account is not registered on the server yet. The bot does not register"
+                    + " for you. Type /register yourself (with the password you want), then put that same password in the"
+                    + " THM Bot tab (Server login > password) and turn the bot on again. Not starting.");
+            }
+            armed = false;
+            pendingCmd = null;
+            return;
+        }
+        if (Cfg.loginPassword.isEmpty()) {
+            if (t.contains("/login") && !passwordWarned) {
+                passwordWarned = true;
+                ChatUtils.warning("[THM Bot] The server wants /login but your password is empty. Type it in the THM Bot"
+                    + " tab (Server login > password), or log in by hand. Not starting.");
+            }
+            if (t.contains("/login")) { armed = false; pendingCmd = null; }
+            return;
+        }
 
         // success lines from the usual auth plugins
         if (t.contains("successfully logged in") || t.contains("successfully registered")
@@ -127,12 +154,8 @@ public final class Autostart {
             return;
         }
 
-        String cmd = null;
-        if (t.contains("/register") || t.contains("register ")) {
-            if (t.contains("/register")) cmd = String.format(Cfg.registerCommand, Cfg.loginPassword, Cfg.loginPassword);
-        }
-        if (cmd == null && t.contains("/login")) cmd = String.format(Cfg.loginCommand, Cfg.loginPassword);
-        if (cmd == null || tries >= Cfg.authMaxTries) return;
+        if (!t.contains("/login") || tries >= Cfg.authMaxTries) return;
+        String cmd = String.format(Cfg.loginCommand, Cfg.loginPassword);
 
         pendingCmd = cmd;
         replyAt = ticks + Cfg.authReplyDelayTicks;

@@ -35,7 +35,7 @@ It does **not** dig or pave highways. It only flies them and keeps track.
   nobody working on it, using THM's website.
 - **Turns itself back on after a reconnect.** If the connection drops while it's running, it starts again
   by itself once you're back on the server.
-- **Logs in for you** on cracked accounts (`/register` and `/login`) and walks through the spawn lobby
+- **Logs in for you** on cracked accounts (`/login`, with your own password) and walks through the spawn lobby
   portals.
 
 ---
@@ -77,7 +77,8 @@ It does **not** dig or pave highways. It only flies them and keeps track.
 ## Setting your password
 
 The bot logs in for you on cracked (non-premium) accounts. It reads your password from its settings file
-and types `/login` (or `/register`) when the server asks.
+and types `/login` when the server asks. It **never registers for you**: on a new account you type
+`/register` yourself once (see "New account?" below).
 
 **The easy way (in the game):**
 
@@ -103,8 +104,17 @@ and types `/login` (or `/register`) when the server asks.
 6. Make sure the line `auto-login=true` is there as well.
 7. Save with **Ctrl + S**, close Notepad and start Minecraft again.
 
-**New account?** Leave `login-password=` empty. The bot makes a password, registers with it, and writes
-it into that line so you can look it up later.
+**New account?** The bot does not register for you. Do it by hand once:
+
+1. Join the server normally (with the bot switched off, or just let it stop: when the server asks you to
+   `/register`, the bot prints a message in chat saying the account is not registered and does **not** start).
+2. Type `/register YourPassword YourPassword` in chat yourself (the exact command is the one the server shows you).
+3. Put that same password in the THM Bot tab (or `login-password=`), as explained above.
+4. Turn the bot on again. From now on it types `/login` for you.
+
+If **auto-login** is ticked but the password is empty, the bot will not start. Its startup check prints
+`MISSING: auto-login is on but your password is empty ...` in chat. Type your password, or untick
+**auto-login** if you log in yourself.
 
 If you edit the file by hand, don't put a backslash `\` in the password, because the file treats it as a
 special character (typing it in the THM Bot tab is fine, the tab handles it).
@@ -130,8 +140,8 @@ special character (typing it in the THM Bot tab is fine, the tab handles it).
 Changes are used **the next time the bot starts**. If the bot is already flying, switch it off and on again
 (or just leave it, and it uses them next run).
 
-The password box shows stars (`*****`) so nobody can read it over your shoulder or on stream. Leave it empty
-and the bot makes a password for you the first time it logs in.
+The password box shows stars (`*****`) so nobody can read it over your shoulder or on stream. It must not
+be empty while **auto-login** is ticked (the bot never makes up a password for you).
 
 ### The settings file (for everything else)
 
