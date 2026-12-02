@@ -7,15 +7,14 @@ all-in-one jar, never both.
 
 ## What's new
 
-- **Crash fixed.** v0.1.2 could freeze and crash the game (and flood the launcher log) when kitbot whispered
-  "please wait to teleport". The bot was reacting to its own chat notes over and over. It now ignores
-  everything it or Meteor prints in chat, and its debug notes go to the log file instead of chat.
-- **New spawn-lobby walk.** The bot no longer uses Baritone in the lobby. It turns to face the nearest portal
-  and walks straight in, once for each of the 2 portals (`portal-count` in the tab).
-- **Lobby walk only after a real disconnect.** If you get kicked or disconnect, the bot walks through the
-  lobby portals again from the first one. A normal server switch inside 6b6t does not restart the walk.
-- **Whispers are safe.** A player whispering you can no longer trick the bot into accepting a teleport or
-  typing a login command.
+- **No more automatic /register.** The bot never creates an account for you and never makes up a password
+  any more. If the server asks you to `/register` (a brand-new account), the bot shows a message in chat and
+  does not start. Register once by hand, then type that password in the THM Bot tab (**Login password**).
+- **Auto /login still works.** With your own password set in the THM Bot tab, the bot still logs you in by
+  itself after joining.
+- **Clear warning for an empty password.** If auto-login is on but no password is set, the bot tells you in
+  chat and at startup instead of trying to log in.
+- The old `register-command` setting is gone. If your settings file still has it, it is ignored quietly.
 
 Minecraft 26.3, Fabric Loader 0.19.5, Java 25. Not tested in the real game yet: follow TESTING.md in the
 repo.
