@@ -7,6 +7,10 @@ all-in-one jar, never both.
 
 ## What's new
 
+- **Faster, more reliable auto /login.** About a second after joining, the bot now types `/login` with
+  your password by itself, without waiting for the server's "please log in" message (the same way the
+  Mineflayer Elytra Mapper does it). If the server asks again, it still answers. It logs in even when
+  autostart is off. Walking through the spawn lobby portals does not make it log in again.
 - **No more automatic /register.** The bot never creates an account for you and never makes up a password
   any more. If the server asks you to `/register` (a brand-new account), the bot shows a message in chat and
   does not start. Register once by hand, then type that password in the THM Bot tab (**Login password**).

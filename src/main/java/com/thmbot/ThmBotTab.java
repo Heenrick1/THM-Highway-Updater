@@ -89,7 +89,7 @@ public class ThmBotTab extends Tab {
             "End the game process as soon as Minecraft has saved and closed, instead of hanging for about 15 seconds (Baritone's background threads keep it running).", true);
 
         SettingGroup login = settings.createGroup("Server login");
-        bool(login, "auto-login", "Auto login", "Type /login with your password when the server asks (cracked servers). It never registers for you: type /register yourself once on a new account.", true);
+        bool(login, "auto-login", "Auto login", "Type /login with your password right after joining, and again if the server asks (cracked servers). It never registers for you: type /register yourself once on a new account.", true);
         Setting<String> pw = login.add(new StringSetting.Builder()
             .name("password")
             .description("Your server password, used for /login. Shown as stars. Must not be empty while Auto login is on.")

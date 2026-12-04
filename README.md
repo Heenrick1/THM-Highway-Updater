@@ -77,7 +77,8 @@ It does **not** dig or pave highways. It only flies them and keeps track.
 ## Setting your password
 
 The bot logs in for you on cracked (non-premium) accounts. It reads your password from its settings file
-and types `/login` when the server asks. It **never registers for you**: on a new account you type
+and types `/login` about a second after you join (without waiting for the server to ask), and again if
+the server asks. It **never registers for you**: on a new account you type
 `/register` yourself once (see "New account?" below).
 
 **The easy way (in the game):**
