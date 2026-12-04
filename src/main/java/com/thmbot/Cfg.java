@@ -102,8 +102,8 @@ public final class Cfg {
         # "auto-reconnect" module (Misc category). It does NOT restart after the bot stopped on purpose
         # (finished, or a fatal error), or after you switched it off yourself.
         autostart-on-reconnect=true
-        # Cracked (offline-mode) login. When the server asks you to /login, the bot logs in with the password
-        # below. It never registers for you: on a new account, type /register yourself once, then put that
+        # Cracked (offline-mode) login. About a second after joining, the bot types /login with the password
+        # below by itself, and again if the server asks. It never registers for you: on a new account, type /register yourself once, then put that
         # same password here. With auto-login=true the password must not be empty.
         auto-login=true
         login-password=

@@ -15,10 +15,16 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 /**
  * Headless support: logs in (cracked/offline-mode servers) and switches the bot on by itself after joining.
  *
- * Login is driven by what the server says: a chat line asking to /login is answered with the login command
- * and the user's own password. The bot never registers: when the server asks to /register (a new account),
- * it tells the user to register by hand and does not start. If the server never asks, the bot starts anyway
- * (premium accounts or already-authenticated sessions).
+ * Login works two ways, like the Mineflayer Elytra Mapper (MIT) does it:
+ *  - right after a fresh connection (first join or a reconnect) the bot types the login command once by
+ *    itself, about a second after spawning, without waiting for the server to ask. Some servers only show
+ *    the "please /login" prompt as a title or before the chat is ready, so waiting for it can miss it.
+ *  - as a backup, a chat line asking to /login is still answered (up to auth-max-tries times).
+ * Both use the user's own password, and both work whether or not the bot is about to start. A proxy server
+ * switch (spawn lobby portal) keeps the same connection, so it does not log in again.
+ * The bot never registers: when the server asks to /register (a new account), it tells the user to register
+ * by hand and does not start. If the server never asks, the bot starts anyway (premium accounts or
+ * already-authenticated sessions).
  *
  * Reconnects: the first join of a game session starts the bot when autostart=true. Every later join (after the
  * connection dropped and something like Meteor's auto-reconnect rejoined) starts it again when
@@ -46,6 +52,12 @@ public final class Autostart {
     }
 
     private int ticks, replyAt = -1, tries;
+    /** Ticks since this join, counted whether or not the bot is armed (login does not depend on autostart). */
+    private int joinTicks;
+    /** Tick (of joinTicks) at which to type the login command by itself; -1 = not planned. */
+    private int proactiveLoginAt = -1;
+    /** Ticks after a fresh connection before the bot types /login by itself (20 ticks = 1 s, as the Mapper). */
+    private static final int PROACTIVE_LOGIN_DELAY_TICKS = 20;
     private String pendingCmd;
     private final SpawnPortals portals = new SpawnPortals();
 
@@ -72,7 +84,10 @@ public final class Autostart {
         stoppedOnPurpose = false;
         authed = !Cfg.autoLogin;
         ticks = 0;
+        joinTicks = 0;
         replyAt = -1;
+        // log in by itself once per real connection; a proxy server switch keeps the login
+        proactiveLoginAt = newConnection && Cfg.autoLogin && !Cfg.loginPassword.isEmpty() ? PROACTIVE_LOGIN_DELAY_TICKS : -1;
         tries = 0;
         registerWarned = false;
         passwordWarned = false;
@@ -89,6 +104,7 @@ public final class Autostart {
         if (running) bot.toggle();
         armed = false;
         pendingCmd = null;
+        proactiveLoginAt = -1;
     }
 
     @EventHandler
@@ -128,6 +144,7 @@ public final class Autostart {
             }
             armed = false;
             pendingCmd = null;
+            proactiveLoginAt = -1;
             return;
         }
         if (Cfg.loginPassword.isEmpty()) {
@@ -146,11 +163,14 @@ public final class Autostart {
             || t.contains("registration successful") || t.contains("successful login")) {
             authed = true;
             pendingCmd = null;
+            proactiveLoginAt = -1;
             return;
         }
         // wrong password / already registered: do not keep hammering with the same thing
         if (t.contains("wrong password") || t.contains("incorrect password") || t.contains("invalid password")) {
             tries = Cfg.authMaxTries;
+            pendingCmd = null;
+            proactiveLoginAt = -1;
             return;
         }
 
@@ -158,7 +178,14 @@ public final class Autostart {
         String cmd = String.format(Cfg.loginCommand, Cfg.loginPassword);
 
         pendingCmd = cmd;
-        replyAt = ticks + Cfg.authReplyDelayTicks;
+        replyAt = joinTicks + Cfg.authReplyDelayTicks;
+        proactiveLoginAt = -1; // the prompt-driven reply below replaces the planned one, so it is not typed twice
+    }
+
+    /** Types the login command and counts the try. Never logs or prints the command (it holds the password). */
+    private void sendLogin(String cmd) {
+        ChatUtils.sendPlayerMsg(cmd, false);
+        tries++;
     }
 
     private static boolean botRunning() {
@@ -168,14 +195,25 @@ public final class Autostart {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (!armed || mc.player == null || mc.level == null) return;
-        ticks++;
+        if (mc.player == null || mc.level == null) return;
+        joinTicks++;
 
-        if (pendingCmd != null && ticks >= replyAt) {
-            ChatUtils.sendPlayerMsg(pendingCmd, false);
-            pendingCmd = null;
-            tries++;
+        // login runs even when the bot is not about to start (autostart off): the account still needs it
+        if (!authed && proactiveLoginAt >= 0 && joinTicks >= proactiveLoginAt && pendingCmd == null) {
+            proactiveLoginAt = -1;
+            if (tries < Cfg.authMaxTries) {
+                ThmBotAddon.LOG.info("[thm] fresh connection - typing the login command once without waiting for a prompt");
+                sendLogin(String.format(Cfg.loginCommand, Cfg.loginPassword));
+            }
         }
+        if (pendingCmd != null && joinTicks >= replyAt) {
+            String cmd = pendingCmd;
+            pendingCmd = null;
+            sendLogin(cmd);
+        }
+
+        if (!armed) return;
+        ticks++;
 
         // starts once logged in; if the server never asked for auth, start after the normal wait
         boolean waited = ticks >= Cfg.joinWaitTicks + 100;
