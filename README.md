@@ -144,9 +144,25 @@ Changes are used **the next time the bot starts**. If the bot is already flying,
 The password box shows stars (`*****`) so nobody can read it over your shoulder or on stream. It must not
 be empty while **auto-login** is ticked (the bot never makes up a password for you).
 
+The tab is split into groups (click a group's name to open or close it):
+
+| Group | What's in it |
+| --- | --- |
+| Start and stop | Autostart, restart after reconnect, wait after joining, disconnect / close the game when done. |
+| Server login | Auto login, your password, how many login tries. |
+| Which highway | The highway, asking THM's website, highway order and types, cooldown, when a highway counts as finished. |
+| Kitbot and teleports | Kitbot's name, `$goto`, what to do when kitbot says "please wait to teleport", who may teleport you, chat speed. |
+| Progress updates ($update) | How often to send `$update`, how long to wait, when to give up, the updates at the end. |
+| Elytras | Kit bots, kit command, when to swap and throw away elytras, ender chest restocking. |
+| Inventory (what to throw away) | Turn throwing away on or off, and keep swords, tools, armor, the item in your hand, and any items you list. |
+| Flying | VolytraFly engine, Nether only, wrong-direction and stuck checks. |
+| Scanning the highway | Floor heights, how far to scan, when the highway counts as ended, chunk saving. |
+| Spawn lobby | The lobby portals: how many, waits, tries, positions. |
+| Performance | FPS limit and Dynamic FPS. |
+
 ### The settings file (for everything else)
 
-The tab only has the everyday settings. All of them, including the rare ones, are in a file the bot makes the
+The tab has almost every setting now. All of them, including the few rare ones, are in a file the bot makes the
 first time you start the game:
 
 ```
@@ -173,7 +189,15 @@ The ones you'll most likely change (most of them are also in the tab):
 | `auto-next=true` | When a highway is done, go to the next unfinished one. Set `false` to stop after one. |
 | `highway-cooldown-minutes=60` | After a highway has been updated, the bot stays away from it for this many minutes. `0` turns it off. (See "How auto-pick works" below.) |
 | `kit-bots=LegionKits` | Who to ask for elytras when you run out. |
-| `keep-items=...` | Items the bot will **not** throw away. Shulker boxes and pickaxes are always kept. |
+| `kitbot-teleport=tpa` | What to do when kitbot whispers *"Going to highway dugNW, please wait to teleport"*. `tpa` = send `/tpa kitbot1` (teleport to the kitbot). `accept` = keep typing `/tpy kitbot1` to accept kitbot's own request. `both` = do both. `off` = only accept a request when one shows up. (See "Teleporting to kitbot" below.) |
+| `kitbot-tpa-delay-seconds=5` | Seconds to wait after that whisper before the first `/tpa`. |
+| `kitbot-tpa-retry-seconds=20`, `kitbot-tpa-tries=4` | If nothing happens, try again every 20 seconds, 4 times, then send `$goto` again. |
+| `toss-items=true` | Every few seconds, throw away items that are not on the keep list. `false` = never throw anything away (except broken elytras). |
+| `toss-broken-elytras=true` | Throw away elytras that are about to break. |
+| `keep-swords=true` | **Never throw away a sword** (or a mace). |
+| `keep-tools=true`, `keep-armor=true` | Never throw away axes, shovels, shears, or armor. |
+| `keep-held-item=true` | Never throw away whatever is in your hand. |
+| `keep-items=...` | More items the bot will **not** throw away, separated by commas. Start a name with `*` to match the end of names, e.g. `*_sword`. Shulker boxes and pickaxes are always kept. |
 
 **After updating the bot to a new version**, delete this file once and start the game again, so the new
 settings get added to it.
@@ -217,6 +241,19 @@ kitbot1 has two kinds of highway for each direction: `$goto NE` takes you to the
   When you change the highway in the THM Bot tab, the bot sets `dug=false` for you, so it can't add "dug" twice.
 - If kitbot ever changes how the command looks, the two file-only settings `goto-command=$goto` and
   `goto-dug-prefix=dug` let you match it without a new version.
+
+### Teleporting to kitbot
+
+After the bot sends `/w kitbot1 $goto dugNW`, kitbot1 answers with a whisper:
+*"KitBot1 whispers: Going to highway dugNW, please wait to teleport"*. When the bot sees exactly that whisper
+from kitbot1 (or a name in `tpa-allow`), it waits `kitbot-tpa-delay-seconds` (5) and then sends
+`/tpa KitBot1`, so you teleport to the kitbot on the highway. You'll see
+`kitbot is taking us to dugNW, teleporting to KitBot1 in 5 s (tpa)` and then `teleport to KitBot1 (try 1/4)`.
+If you have not moved after 20 seconds it tries again (4 times), then sends `$goto` again.
+When you arrive it prints `teleported to KitBot1` and takes off.
+
+If kitbot sends **you** a teleport request instead, the bot still accepts it with `/tpy`. If that is how
+kitbot works, set **kitbot-teleport** to `accept` (keeps typing `/tpy kitbot1`) or `both`.
 
 ### Sending $goto yourself
 
@@ -279,6 +316,8 @@ The bot writes to your chat (only you can see it). These are the ones to know:
 | `tp request from kitbot1 -> /tpy` | It accepted a teleport request for you. |
 | `saved 3x3 chunks -> ...` | It found a problem on the highway and saved the area. |
 | `tossing ...` | It threw away an item that isn't on your keep list. |
+| `kitbot is taking us to ..., teleporting to ...` | kitbot answered `$goto`; the bot is about to `/tpa` to it. |
+| `teleported to KitBot1` | The teleport to the highway worked. |
 | `asking the THM API ...` | It's asking THM's website which highway to do. |
 | `next highway: ...` | It picked a highway from THM's website. |
 | `reconnected - turning the bot back on ...` | You got disconnected while it was running; it's starting again. |

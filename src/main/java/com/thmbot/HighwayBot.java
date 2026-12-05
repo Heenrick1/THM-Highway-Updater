@@ -47,6 +47,14 @@ public class HighwayBot extends Module {
         Pattern.compile("(?:teleport request from|tpa from|tpahere from) (\\w{3,16})", Pattern.CASE_INSENSITIVE),
     };
 
+    /**
+     * kitbot's answer to $goto: "KitBot1 whispers: Going to highway dugNW, please wait to teleport".
+     * Exact and narrow on purpose: only this whisper starts the teleport to the kitbot.
+     */
+    private static final Pattern KITBOT_GOING = Pattern.compile(
+        "^\\s*(\\w{2,16}) whispers(?: to you)?:\\s*going to highway\\s+(\\w{1,8})\\s*,?\\s*please wait to teleport",
+        Pattern.CASE_INSENSITIVE);
+
     // run state
     private State state = State.DONE;
     private Highway hw;
@@ -69,6 +77,10 @@ public class HighwayBot extends Module {
     private boolean gotoWaiting;
     private Vec3 gotoStart;
     private boolean supplyTried;
+    /** The kitbot that whispered "please wait to teleport" (null = none yet), and the /tpa retry state. */
+    private String kitTpName;
+    private int kitTpNextAt, kitTpTries;
+    private Vec3 kitTpFrom;
 
     // takeoff / flight
     private boolean vfConfigured;
@@ -185,6 +197,7 @@ public class HighwayBot extends Module {
         scanner = new HighwayScanner(hw, hw.dug ? Cfg.dugFloorY : Cfg.paveFloorY);
         gotoTries = 0;
         gotoWaiting = false;
+        kitTpName = null;
         supplyTried = false;
         vfConfigured = false;
         relaunches = 0;
@@ -359,6 +372,7 @@ public class HighwayBot extends Module {
         // "KitBot1 whispers: Going to highway E, please wait to teleport" is only an info line, and a whisper
         // is typed by a player, so it must never be read as a teleport request
         if (ChatFilter.isWhisper(line)) {
+            if (kitbotOnItsWay(line)) return;
             if (line.toLowerCase(Locale.ROOT).contains("teleport"))
                 ThmBotAddon.LOG.info("[thm] kitbot info: {}", ChatFilter.shorten(line));
             return;
@@ -419,6 +433,47 @@ public class HighwayBot extends Module {
         return true;
     }
 
+    /**
+     * kitbot answered our $goto with "Going to highway dugNW, please wait to teleport": get ready to teleport to
+     * it (kitbot-teleport setting). Only whispers from kitbot or a name in tpa-allow count, and only while the
+     * bot is waiting for the $goto teleport. Nothing from the chat line is printed back to chat.
+     * @return true when the line was that whisper
+     */
+    private boolean kitbotOnItsWay(String line) {
+        Matcher m = KITBOT_GOING.matcher(line);
+        if (!m.find()) return false;
+        String who = m.group(1);
+        boolean known = who.equalsIgnoreCase(kitbot);
+        for (String a : Cfg.tpaAllow) if (a.equalsIgnoreCase(who)) known = true;
+        if (!known) {
+            ThmBotAddon.LOG.info("[thm] ignoring \"going to highway\" whisper from a name not in tpa-allow");
+            return true;
+        }
+        if (state != State.GOTO_WAIT_TPA || Cfg.kitbotTeleport.equals("off")) return true;
+        Highway.Choice c = Highway.parse(m.group(2));
+        kitTpName = who;
+        kitTpTries = 0;
+        kitTpFrom = mc.player.position();
+        kitTpNextAt = tick + Cfg.kitbotTpaDelayTicks;
+        gotoWaiting = true;
+        gotoDeadline = Math.max(gotoDeadline,
+            tick + Cfg.kitbotTpaDelayTicks + Cfg.kitbotTpaRetryTicks * Cfg.kitbotTpaTries + 20 * 15);
+        log("kitbot is taking us to " + (c != null ? c.toString() : hw.name()) + ", teleporting to " + who
+            + " in " + Cfg.kitbotTpaDelayTicks / 20 + " s (" + Cfg.kitbotTeleport + ")");
+        return true;
+    }
+
+    /** Sends the next /tpa (and/or /tpy) to the kitbot that is taking us to the highway. */
+    private void tickKitbotTeleport() {
+        if (kitTpName == null || tick < kitTpNextAt || kitTpTries >= Cfg.kitbotTpaTries) return;
+        kitTpTries++;
+        kitTpNextAt = tick + Cfg.kitbotTpaRetryTicks;
+        String mode = Cfg.kitbotTeleport;
+        if (mode.equals("accept") || mode.equals("both")) queueChat("/tpy " + kitTpName);
+        if (mode.equals("tpa") || mode.equals("both")) queueChat("/tpa " + kitTpName);
+        log("teleport to " + kitTpName + " (try " + kitTpTries + "/" + Cfg.kitbotTpaTries + ")");
+    }
+
     /** Finds "$goto NE" / "$goto dugNE" (any case) and captures the highway name. */
     private static Pattern gotoPattern() {
         String prefix = Cfg.gotoDugPrefix.isBlank() ? "dug" : Cfg.gotoDugPrefix.trim();
@@ -474,12 +529,22 @@ public class HighwayBot extends Module {
             queueChat("/w " + kitbot + " " + Cfg.gotoCommand + " " + hw.name());
             gotoWaiting = true;
             gotoDeadline = tick + 20 * 60;
+        } else if (kitTpName != null && mc.player.position().distanceTo(kitTpFrom) > 64) {
+            // our /tpa to the kitbot (or its own request) went through: we are at the highway now
+            log("teleported to " + kitTpName);
+            kitTpName = null;
+            state = State.PREP_WAIT;
+            waitUntil = tick + 100; // let the chunks load
         } else if (pollTpa()) {
+            kitTpName = null;
             gotoStart = mc.player.position();
             state = State.GOTO_WAIT_TP;
             gotoDeadline = tick + 20 * 25;
         } else if (tick >= gotoDeadline) {
             gotoWaiting = false;
+            kitTpName = null;
+        } else {
+            tickKitbotTeleport();
         }
     }
 
@@ -755,7 +820,16 @@ public class HighwayBot extends Module {
     // ── inventory ───────────────────────────────────────────────────────────
     private boolean keep(ItemStack s) {
         String path = BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
-        return Cfg.keepItems.contains(path) || path.endsWith("shulker_box") || path.endsWith("_pickaxe");
+        if (path.endsWith("shulker_box") || path.endsWith("_pickaxe")) return true;
+        if (Cfg.keepHeldItem && s == mc.player.getMainHandItem()) return true;
+        if (Cfg.keepSwords && (path.endsWith("_sword") || path.equals("mace"))) return true;
+        if (Cfg.keepTools && (path.endsWith("_axe") || path.endsWith("_shovel") || path.equals("shears"))) return true;
+        if (Cfg.keepArmor && (path.endsWith("_helmet") || path.endsWith("_chestplate") || path.endsWith("_leggings")
+            || path.endsWith("_boots"))) return true;
+        for (String k : Cfg.keepItems) {
+            if (k.startsWith("*") ? path.endsWith(k.substring(1)) : k.equals(path)) return true;
+        }
+        return false;
     }
 
     /** Throws away broken elytras and anything that isn't whitelisted. */
@@ -765,8 +839,8 @@ public class HighwayBot extends Module {
         for (int i = 0; i < 36 && drops < 3; i++) {
             ItemStack s = mc.player.getInventory().getItem(i);
             if (s.isEmpty()) continue;
-            boolean broken = s.getItem() == Items.ELYTRA && elytraLeft(s) <= Cfg.elytraTossAt;
-            if (broken || !keep(s)) {
+            boolean broken = Cfg.tossBrokenElytras && s.getItem() == Items.ELYTRA && elytraLeft(s) <= Cfg.elytraTossAt;
+            if (broken || (Cfg.tossItems && !keep(s))) {
                 log("tossing " + BuiltInRegistries.ITEM.getKey(s.getItem()).getPath() + (broken ? " (broken)" : ""));
                 InvUtils.drop().slot(i);
                 drops++;

@@ -7,6 +7,14 @@ all-in-one jar, never both.
 
 ## What's new
 
+- **Teleports to kitbot by itself.** When kitbot whispers *"Going to highway dugNW, please wait to teleport"*,
+  the bot sends `/tpa` to kitbot (tries again if nothing happens). Choose `tpa`, `accept`, `both` or `off`
+  in the THM Bot tab under **Kitbot and teleports**.
+- **Never throws away your sword.** Swords, maces, tools, armor and the item in your hand are now always kept.
+  Each can be switched off in the tab under **Inventory**, and **Throw away junk** can be turned off completely.
+- **Many more settings in the THM Bot tab**: login tries, highway order and types, `$update` timing, elytras,
+  inventory, flying, scanning and spawn lobby portals. Hover over a setting to see what it does.
+
 - **Faster, more reliable auto /login.** About a second after joining, the bot now types `/login` with
   your password by itself, without waiting for the server's "please log in" message (the same way the
   Mineflayer Elytra Mapper does it). If the server asks again, it still answers. It logs in even when
