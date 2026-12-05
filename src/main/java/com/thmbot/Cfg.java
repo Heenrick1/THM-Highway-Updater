@@ -47,6 +47,11 @@ public final class Cfg {
     public static List<String> tpaAllow = new ArrayList<>();
     public static int chatDelayTicks;
 
+    // kitbot teleport after "Going to highway X, please wait to teleport"
+    /** tpa, accept, both or off. */
+    public static String kitbotTeleport = "tpa";
+    public static int kitbotTpaDelayTicks, kitbotTpaRetryTicks, kitbotTpaTries;
+
     // updates
     public static int updateEveryTicks, updateReplyTicks, updateMaxFails, endTries, endIntervalTicks;
     public static boolean endStopOnSuccess;
@@ -72,6 +77,7 @@ public final class Cfg {
     // inventory
     public static int inventoryEveryTicks;
     public static Set<String> keepItems = new HashSet<>();
+    public static boolean tossItems, tossBrokenElytras, keepSwords, keepTools, keepArmor, keepHeldItem;
 
     // THM API / auto-pick
     public static String apiUrl = "https://api.highwaymen.cc";
@@ -176,6 +182,19 @@ public final class Cfg {
         tpa-allow=kitbot1,LegionKits,LegionBackup
         chat-delay-ticks=32
 
+        # ── kitbot teleport ──
+        # After "$goto", kitbot whispers "Going to highway dugNW, please wait to teleport". What the bot does then:
+        #   tpa    = send /tpa <kitbot> (teleport to the kitbot), and try again if nothing happens
+        #   accept = keep typing /tpy <kitbot> to accept kitbot's own teleport request
+        #   both   = do both
+        #   off    = do nothing extra (a teleport request from kitbot is still accepted when it shows up)
+        kitbot-teleport=tpa
+        # Seconds to wait after the whisper before the first /tpa (gives kitbot time to get to the highway).
+        kitbot-tpa-delay-seconds=5
+        # Seconds between tries, and how many tries before sending $goto again.
+        kitbot-tpa-retry-seconds=20
+        kitbot-tpa-tries=4
+
         # ── $update timing ──
         update-every-minutes=4
         update-reply-timeout-seconds=40
@@ -244,6 +263,17 @@ public final class Cfg {
 
         # ── inventory whitelist (registry names; shulker boxes and pickaxes are always kept) ──
         inventory-every-seconds=5
+        # Throw away items that are not kept (false = never throw anything away, except broken elytras below).
+        toss-items=true
+        # Throw away elytras that are about to break.
+        toss-broken-elytras=true
+        # Always keep these, whatever keep-items says:
+        # swords (and maces), axes/shovels/shears, armor, and whatever is in your hand.
+        keep-swords=true
+        keep-tools=true
+        keep-armor=true
+        keep-held-item=true
+        # More items to keep, by name. Start a name with * to match the end: *_sword keeps every sword.
         keep-items=elytra,firework_rocket,ender_chest,obsidian,netherrack,blackstone,basalt,golden_apple,enchanted_golden_apple,totem_of_undying,ender_pearl,cooked_beef,experience_bottle
         """;
 
@@ -323,6 +353,15 @@ public final class Cfg {
         tpaAllow = list("tpa-allow");
         chatDelayTicks = integer("chat-delay-ticks");
 
+        kitbotTeleport = str("kitbot-teleport").toLowerCase(Locale.ROOT);
+        if (!List.of("tpa", "accept", "both", "off").contains(kitbotTeleport)) {
+            problems.add("kitbot-teleport=" + str("kitbot-teleport") + " should be tpa, accept, both or off (using tpa)");
+            kitbotTeleport = "tpa";
+        }
+        kitbotTpaDelayTicks = Math.max(0, integer("kitbot-tpa-delay-seconds")) * 20;
+        kitbotTpaRetryTicks = Math.max(5, integer("kitbot-tpa-retry-seconds")) * 20;
+        kitbotTpaTries = Math.max(1, integer("kitbot-tpa-tries"));
+
         updateEveryTicks = integer("update-every-minutes") * 20 * 60;
         updateReplyTicks = integer("update-reply-timeout-seconds") * 20;
         updateMaxFails = integer("update-max-fails");
@@ -365,7 +404,14 @@ public final class Cfg {
         saveCooldownMs = integer("save-cooldown-minutes") * 60_000L;
 
         inventoryEveryTicks = integer("inventory-every-seconds") * 20;
-        keepItems = new HashSet<>(list("keep-items"));
+        keepItems = new HashSet<>();
+        for (String k : list("keep-items")) keepItems.add(k.toLowerCase(Locale.ROOT).replace("minecraft:", ""));
+        tossItems = bool("toss-items");
+        tossBrokenElytras = bool("toss-broken-elytras");
+        keepSwords = bool("keep-swords");
+        keepTools = bool("keep-tools");
+        keepArmor = bool("keep-armor");
+        keepHeldItem = bool("keep-held-item");
 
         apiUrl = str("api-url").replaceAll("/+$", "");
         autoNext = bool("auto-next");
