@@ -7,26 +7,14 @@ all-in-one jar, never both.
 
 ## What's new
 
-- **Teleports to kitbot by itself.** When kitbot whispers *"Going to highway dugNW, please wait to teleport"*,
-  the bot sends `/tpa` to kitbot (tries again if nothing happens). Choose `tpa`, `accept`, `both` or `off`
-  in the THM Bot tab under **Kitbot and teleports**.
-- **Never throws away your sword.** Swords, maces, tools, armor and the item in your hand are now always kept.
-  Each can be switched off in the tab under **Inventory**, and **Throw away junk** can be turned off completely.
-- **Many more settings in the THM Bot tab**: login tries, highway order and types, `$update` timing, elytras,
-  inventory, flying, scanning and spawn lobby portals. Hover over a setting to see what it does.
-
-- **Faster, more reliable auto /login.** About a second after joining, the bot now types `/login` with
-  your password by itself, without waiting for the server's "please log in" message (the same way the
-  Mineflayer Elytra Mapper does it). If the server asks again, it still answers. It logs in even when
-  autostart is off. Walking through the spawn lobby portals does not make it log in again.
-- **No more automatic /register.** The bot never creates an account for you and never makes up a password
-  any more. If the server asks you to `/register` (a brand-new account), the bot shows a message in chat and
-  does not start. Register once by hand, then type that password in the THM Bot tab (**Login password**).
-- **Auto /login still works.** With your own password set in the THM Bot tab, the bot still logs you in by
-  itself after joining.
-- **Clear warning for an empty password.** If auto-login is on but no password is set, the bot tells you in
-  chat and at startup instead of trying to log in.
-- The old `register-command` setting is gone. If your settings file still has it, it is ignored quietly.
+- **VolytraFly updated to 0.1.3** (was 0.1.2). The all-in-one jar now has the newest VolytraFly from
+  Volizray inside. It brings VolytraFly's own new menu layout, an Autonav progress HUD and smarter Autonav
+  detours. All the VolytraFly settings the bot uses (`autohighway`, `highway-direction`, `elytra-replace`,
+  `chest-swap` and the rest) are still there under the same names, so the bot works with it as before.
+- If you use the separate jars instead of the all-in-one jar, replace your old `VolytraFly-0.1.2.jar` with
+  the new `VolytraFly-0.1.3.jar`.
+- The VolytraFly version is now fixed in the build, so every future build packs the same VolytraFly until we
+  choose to update it.
 
 Minecraft 26.3, Fabric Loader 0.19.5, Java 25. Not tested in the real game yet: follow TESTING.md in the
 repo.

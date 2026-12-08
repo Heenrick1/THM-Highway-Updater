@@ -351,8 +351,8 @@ Everything in chat is also saved in `.minecraft/logs/latest.log`. Send that file
 ### Building
 
 GitHub Actions builds everything on every push (**Actions** tab > **Build**): the bot jar, VolytraFly
-(from `Volizray/VolytraFly-Addon`), and the all-in-one jar (`scripts/bundle.py` nests VolytraFly inside the
-bot jar). Locally: Java 25, then `./gradlew build` gives `build/libs/THM-Highway-Bot-0.1.0.jar`.
+(from `Volizray/VolytraFly-Addon`, the version pinned in `.github/workflows/build.yml`), and the all-in-one jar (`scripts/bundle.py` nests VolytraFly inside the
+bot jar). Locally: Java 25, then `./gradlew build` gives `build/libs/THM-Highway-Bot-<version>.jar`.
 
 ### Making a release
 
